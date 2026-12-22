@@ -1,0 +1,1308 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Jeux Online - Multi-Jeux Mobile First</title>
+  <!-- Bootstrap 5 -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <!-- Font Awesome -->
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet" />
+  <!-- SweetAlert2 -->
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <!-- React & Babel -->
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <style>
+    :root {
+      --bg-dark: #121826;
+      --card-bg: #1e293b;
+      --board-light: #f0d9b5;
+      --board-dark: #b58863;
+      --accent: #3b82f6;
+      --header-h: 56px;
+      --footer-h: 54px;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-dark);
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      overscroll-behavior-y: contain;
+    }
+    .app-shell {
+      min-height: 100vh;
+      min-height: 100dvh;
+      padding-top: var(--header-h);
+      padding-bottom: var(--footer-h);
+      display: flex;
+      flex-direction: column;
+    }
+    .app-shell.in-game {
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+    }
+    .app-header {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: var(--header-h);
+      background: #0f172a;
+      border-bottom: 1px solid #334155;
+      z-index: 1030;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+    }
+    .app-footer {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      height: var(--footer-h);
+      background: #0f172a;
+      border-top: 1px solid #334155;
+      z-index: 1030;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      line-height: 1.3;
+    }
+    .app-footer .credit-line { color: #cbd5e1; font-weight: 600; }
+    .app-footer .portfolio-link {
+      color: #38bdf8;
+      text-decoration: none;
+      font-weight: 500;
+    }
+    .app-footer .portfolio-link:hover { color: #7dd3fc; text-decoration: underline; }
+    .app-main {
+      width: 100%;
+      max-width: 480px;
+      margin: 0 auto;
+      padding: 10px 12px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+    .app-shell.in-game .app-main {
+      height: 100%;
+      overflow: hidden;
+      justify-content: center;
+      gap: 10px;
+      padding: 8px 12px;
+    }
+    .app-card {
+      background: var(--card-bg);
+      border: 1px solid #334155;
+      border-radius: 16px;
+    }
+
+    /* Hub Cards */
+    .game-hub-card {
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      border: 1px solid #334155;
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .game-hub-card:hover {
+      transform: translateY(-2px);
+      border-color: #38bdf8;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.35);
+    }
+    .game-hub-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      flex-shrink: 0;
+    }
+
+    .board-wrapper {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+
+    /* Damier 8x8 */
+    .board-container {
+      width: min(100%, 420px, calc(100dvh - var(--header-h) - var(--footer-h) - 96px));
+      aspect-ratio: 1 / 1;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      border: 4px solid #475569;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+      touch-action: manipulation;
+    }
+    .cell {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      user-select: none;
+      cursor: pointer;
+    }
+    .cell.light { background-color: var(--board-light); }
+    .cell.dark { background-color: var(--board-dark); }
+    .cell.selected { background-color: #eab308 !important; }
+    .cell.selected .piece { transform: scale(1.08); box-shadow: 0 0 12px rgba(250, 204, 21, 0.9); }
+    .cell.valid-move::after {
+      content: '';
+      width: 32%;
+      height: 32%;
+      border-radius: 50%;
+      background: rgba(34, 197, 94, 0.75);
+      box-shadow: 0 0 8px #22c55e;
+    }
+    .piece {
+      width: 78%;
+      height: 78%;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.15s ease;
+    }
+    .piece.white {
+      background: radial-gradient(circle at 30% 30%, #ffffff, #cbd5e1);
+      border: 2px solid #94a3b8;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.35);
+      color: #b45309;
+    }
+    .piece.black {
+      background: radial-gradient(circle at 30% 30%, #475569, #0f172a);
+      border: 2px solid #020617;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.5);
+      color: #facc15;
+    }
+    .piece.king i { font-size: 0.9rem; }
+
+    /* Morpion 3x3 */
+    .morpion-board {
+      width: min(100%, 340px, calc(100dvh - var(--header-h) - var(--footer-h) - 100px));
+      aspect-ratio: 1 / 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 10px;
+      padding: 12px;
+      background: #0f172a;
+      border: 2px solid #334155;
+      border-radius: 16px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+    }
+    .morpion-cell {
+      background: #1e293b;
+      border: 2px solid #334155;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(2.2rem, 10vw, 3.6rem);
+      font-weight: 800;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+    .morpion-cell:hover { background: #273549; transform: scale(1.02); }
+    .morpion-cell.val-X { color: #38bdf8; }
+    .morpion-cell.val-O { color: #facc15; }
+    .morpion-cell.win-cell {
+      border-color: #22c55e;
+      background: rgba(34, 197, 94, 0.18);
+    }
+
+    /* Puissance 4 (6x7) */
+    .p4-board {
+      width: min(100%, 420px);
+      background: #1d4ed8;
+      border: 4px solid #1e40af;
+      border-radius: 14px;
+      padding: 8px;
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 6px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+    }
+    .p4-cell {
+      aspect-ratio: 1 / 1;
+      border-radius: 50%;
+      background: #0f172a;
+      border: 2px solid #1e3a8a;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .p4-cell.val-Y {
+      background: radial-gradient(circle at 30% 30%, #fef08a, #eab308);
+      border-color: #ca8a04;
+      box-shadow: inset 0 -3px 6px rgba(0,0,0,0.25);
+    }
+    .p4-cell.val-R {
+      background: radial-gradient(circle at 30% 30%, #fca5a5, #ef4444);
+      border-color: #b91c1c;
+      box-shadow: inset 0 -3px 6px rgba(0,0,0,0.25);
+    }
+    .p4-cell.win-cell {
+      box-shadow: 0 0 0 3px #22c55e, 0 0 12px #22c55e;
+    }
+
+    /* Notification Chat */
+    .chat-notif-btn {
+      position: relative;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #38bdf8;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .chat-notif-btn.has-unread {
+      color: #facc15;
+      border-color: #ef4444;
+      animation: notifPulse 1.4s infinite;
+    }
+    .chat-notif-badge {
+      position: absolute;
+      top: -5px; right: -5px;
+      min-width: 18px; height: 18px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: #ef4444;
+      color: #fff;
+      font-size: 0.65rem;
+      font-weight: 700;
+      display: flex; align-items: center; justify-content: center;
+      border: 2px solid #0f172a;
+    }
+    @keyframes notifPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); transform: scale(1); }
+      50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); transform: scale(1.06); }
+    }
+
+    /* Modale Discussion Plein Écran */
+    .chat-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: #0f172a;
+      z-index: 1050;
+      display: flex;
+      flex-direction: column;
+    }
+    .chat-modal-card {
+      width: 100%; height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .chat-modal-header {
+      flex-shrink: 0;
+      height: var(--header-h);
+      padding: 0 16px;
+      background: #0f172a;
+      border-bottom: 1px solid #334155;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .chat-box {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      background: var(--bg-dark);
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .chat-modal-footer {
+      flex-shrink: 0;
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+      background: #0f172a;
+      border-top: 1px solid #334155;
+    }
+    .msg-bubble {
+      max-width: 82%;
+      padding: 7px 11px;
+      border-radius: 12px;
+      font-size: 0.9rem;
+      word-wrap: break-word;
+    }
+    .msg-me { align-self: flex-end; background: var(--accent); color: white; border-bottom-right-radius: 2px; }
+    .msg-other { align-self: flex-start; background: #334155; color: #f8fafc; border-bottom-left-radius: 2px; }
+    .msg-time { font-size: 0.65rem; opacity: 0.7; display: block; text-align: right; margin-top: 2px; }
+    .player-info-bar { padding: 8px 12px; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    // ⚠️ REMPLACEZ CETTE URL PAR LA NOUVELLE URL DE VOTRE GOOGLE APPS SCRIPT DÉPLOYÉ
+    const API_URL = "https://script.google.com/macros/s/AKfycbwU_9I7Thu5k5cH10NexUbFQxFXaf7F_1iddGIfmLvuIDGzsG9s5Kr7CW6h6VL_DOU_NA/exec";
+
+    const GAMES_CATALOG = [
+      {
+        id: "dames",
+        name: "Dames (8×8)",
+        desc: "Le classique jeu de dames avec captures et promotion en Dame.",
+        icon: "fa-chess-board",
+        bg: "rgba(245, 158, 11, 0.18)",
+        color: "#fbbf24"
+      },
+      {
+        id: "morpion",
+        name: "Morpion (3×3)",
+        desc: "Alignez 3 symboles (X ou O) avant votre adversaire.",
+        icon: "fa-hashtag",
+        bg: "rgba(56, 189, 248, 0.18)",
+        color: "#38bdf8"
+      },
+      {
+        id: "puissance4",
+        name: "Puissance 4",
+        desc: "Alignez 4 jetons horizontalement, verticalement ou en diagonale.",
+        icon: "fa-circle-dot",
+        bg: "rgba(239, 68, 68, 0.18)",
+        color: "#f87171"
+      }
+    ];
+
+    function getGameMeta(id) {
+      return GAMES_CATALOG.find(g => g.id === id) || GAMES_CATALOG[0];
+    }
+
+    const { useState, useEffect, useRef } = React;
+
+    async function apiCall(payload) {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      return await res.json();
+    }
+
+    function normalizeText(v) {
+      return String(v ?? "").trim().toLowerCase();
+    }
+
+    function getMessageKey(m, idx) {
+      return m.id ? String(m.id) : `${m.sender}-${m.timestamp}-${idx}-${m.text}`;
+    }
+
+    function formatMessageTime(raw) {
+      if (!raw) return "";
+      const str = String(raw).trim();
+      if (str === "...") return "Envoi...";
+      const d = new Date(str);
+      if (isNaN(d.getTime())) return str;
+      const now = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      const time = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      const sameDay =
+        d.getFullYear() === now.getFullYear() &&
+        d.getMonth() === now.getMonth() &&
+        d.getDate() === now.getDate();
+      return sameDay ? time : `${pad(d.getDate())}/${pad(d.getMonth() + 1)} à ${time}`;
+    }
+
+    /* ========= LOGIQUE DAMES 8x8 ========= */
+    function isEmptyCell(v) {
+      return v === 0 || v === "0" || v === "" || v === null || v === undefined;
+    }
+
+    function normalizeDamesBoard(rawBoard) {
+      let parsed = rawBoard;
+      if (typeof parsed === "string") {
+        try { parsed = JSON.parse(parsed); } catch (e) { return []; }
+      }
+      if (!Array.isArray(parsed)) return [];
+      return parsed.map(row =>
+        Array.isArray(row) ? row.map(cell => (isEmptyCell(cell) ? 0 : String(cell).trim())) : []
+      );
+    }
+
+    function detectWhiteDir(board) {
+      if (!Array.isArray(board) || board.length !== 8) return -1;
+      let wSum = 0, wCount = 0, bSum = 0, bCount = 0;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const v = board[r]?.[c];
+          if (v === "w" || v === "W") { wSum += r; wCount++; }
+          if (v === "b" || v === "B") { bSum += r; bCount++; }
+        }
+      }
+      if (wCount > 0 && bCount > 0 && (wSum / wCount) < (bSum / bCount)) return 1;
+      return -1;
+    }
+
+    function getValidDamesMoves(board, r, c, whiteDir = -1) {
+      if (!Array.isArray(board) || !board[r]) return [];
+      const piece = board[r][c];
+      if (isEmptyCell(piece)) return [];
+      const p = String(piece).trim();
+      const isWhite = p === "w" || p === "W";
+      const isKing = p === "W" || p === "B";
+      const bDir = -whiteDir;
+      const dirs = isKing
+        ? [[-1,-1],[-1,1],[1,-1],[1,1]]
+        : (isWhite ? [[whiteDir,-1],[whiteDir,1]] : [[bDir,-1],[bDir,1]]);
+      const moves = [];
+      for (const [dr, dc] of dirs) {
+        const nr = r + dr, nc = c + dc;
+        if (nr >= 0 && nr < 8 && nc >= 0 && nc < 8) {
+          if (isEmptyCell(board[nr][nc])) {
+            moves.push({ r: nr, c: nc, capture: null });
+          } else {
+            const target = String(board[nr][nc]).trim();
+            const targetIsWhite = target === "w" || target === "W";
+            if (targetIsWhite !== isWhite) {
+              const jr = r + dr * 2, jc = c + dc * 2;
+              if (jr >= 0 && jr < 8 && jc >= 0 && jc < 8 && isEmptyCell(board[jr][jc])) {
+                moves.push({ r: jr, c: jc, capture: { r: nr, c: nc } });
+              }
+            }
+          }
+        }
+      }
+      return moves;
+    }
+
+    function hasAnyDamesMove(board, color, whiteDir = -1) {
+      if (!Array.isArray(board) || board.length !== 8) return false;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const cell = board[r]?.[c];
+          if (isEmptyCell(cell)) continue;
+          const p = String(cell).trim();
+          const isPlayerPiece = color === "w" ? (p === "w" || p === "W") : (p === "b" || p === "B");
+          if (isPlayerPiece && getValidDamesMoves(board, r, c, whiteDir).length > 0) return true;
+        }
+      }
+      return false;
+    }
+
+    /* ========= LOGIQUE MORPION 3x3 ========= */
+    function checkMorpionWinner(board) {
+      const lines = [
+        [[0,0],[0,1],[0,2]], [[1,0],[1,1],[1,2]], [[2,0],[2,1],[2,2]],
+        [[0,0],[1,0],[2,0]], [[0,1],[1,1],[2,1]], [[0,2],[1,2],[2,2]],
+        [[0,0],[1,1],[2,2]], [[0,2],[1,1],[2,0]]
+      ];
+      for (const line of lines) {
+        const [a, b, c] = line;
+        const v1 = board[a[0]]?.[a[1]];
+        const v2 = board[b[0]]?.[b[1]];
+        const v3 = board[c[0]]?.[c[1]];
+        if (v1 && v1 === v2 && v2 === v3) {
+          return { mark: v1, cells: line };
+        }
+      }
+      const isFull = board.every(row => row.every(cell => cell === "X" || cell === "O"));
+      if (isFull) return { mark: "DRAW", cells: [] };
+      return null;
+    }
+
+    /* ========= LOGIQUE PUISSANCE 4 (6x7) ========= */
+    function checkP4Winner(board) {
+      const rows = 6, cols = 7;
+      const dirs = [[0,1],[1,0],[1,1],[1,-1]];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const val = board[r]?.[c];
+          if (!val) continue;
+          for (const [dr, dc] of dirs) {
+            const cells = [[r, c]];
+            for (let k = 1; k < 4; k++) {
+              const nr = r + dr * k, nc = c + dc * k;
+              if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && board[nr][nc] === val) {
+                cells.push([nr, nc]);
+              } else break;
+            }
+            if (cells.length === 4) return { mark: val, cells };
+          }
+        }
+      }
+      const isFull = board.every(row => row.every(cell => cell === "Y" || cell === "R"));
+      if (isFull) return { mark: "DRAW", cells: [] };
+      return null;
+    }
+
+    function normalizeGame(rawGame) {
+      if (!rawGame) return null;
+      const gameType = normalizeText(rawGame.game_type || "dames");
+      const rawTurn = normalizeText(rawGame.current_turn || "w");
+      const turn = rawTurn === "b" ? "b" : "w";
+      const status = normalizeText(rawGame.status || "playing");
+      let board = rawGame.board_state ?? rawGame.board;
+      if (typeof board === "string") {
+        try { board = JSON.parse(board); } catch (e) { board = []; }
+      }
+      if (gameType === "dames") board = normalizeDamesBoard(board);
+      return {
+        ...rawGame,
+        game_type: gameType,
+        board: Array.isArray(board) ? board : [],
+        current_turn: turn,
+        status: status === "active" ? "playing" : status,
+        player_white: String(rawGame.player_white ?? "").trim(),
+        player_black: String(rawGame.player_black ?? "").trim(),
+        winner: String(rawGame.winner ?? "").trim()
+      };
+    }
+
+    function App() {
+      const [user, setUser] = useState(() => {
+        const saved = localStorage.getItem("multi_game_user");
+        return saved ? JSON.parse(saved) : null;
+      });
+      const [authMode, setAuthMode] = useState("login");
+      const [username, setUsername] = useState("");
+      const [password, setPassword] = useState("");
+      const [loading, setLoading] = useState(false);
+
+      const [selectedGameType, setSelectedGameType] = useState(() => localStorage.getItem("multi_game_type") || "");
+      const [onlineCounts, setOnlineCounts] = useState({ dames: 0, morpion: 0, puissance4: 0 });
+      const [onlineUsers, setOnlineUsers] = useState([]);
+
+      const [gameId, setGameId] = useState(() => localStorage.getItem("multi_game_id") || null);
+      const [game, setGame] = useState(null);
+      const [messages, setMessages] = useState([]);
+      const [chatText, setChatText] = useState("");
+      const [isChatOpen, setIsChatOpen] = useState(false);
+      const [unreadCount, setUnreadCount] = useState(0);
+
+      const [selectedCell, setSelectedCell] = useState(null);
+      const [validMoves, setValidMoves] = useState([]);
+
+      const chatEndRef = useRef(null);
+      const shownInvitesRef = useRef(new Set());
+      const seenMsgKeysRef = useRef(new Set());
+      const isChatOpenRef = useRef(false);
+      const finishingGameRef = useRef(false);
+      const movingRef = useRef(false);
+      const whiteDirRef = useRef(null);
+
+      useEffect(() => { isChatOpenRef.current = isChatOpen; }, [isChatOpen]);
+
+      useEffect(() => {
+        if (isChatOpen) chatEndRef.current?.scrollIntoView({ behavior: "smooth" });
+      }, [messages, isChatOpen]);
+
+      const showEndModal = (finalWinner, myUsername, extraText = "") => {
+        if (finalWinner === "DRAW") {
+          Swal.fire({
+            title: "Match nul !",
+            text: `Égalité parfaite entre les deux joueurs.${extraText}`,
+            icon: "info"
+          });
+          return;
+        }
+        const iWon = normalizeText(finalWinner) === normalizeText(myUsername);
+        Swal.fire({
+          title: iWon ? "Victoire !" : "Vous avez perdu !",
+          text: iWon
+            ? `Félicitations, vous avez gagné !${extraText}`
+            : `Vainqueur : ${finalWinner}.${extraText}`,
+          icon: iWon ? "success" : "error"
+        });
+      };
+
+      const cleanupFinishedGame = async (targetGameId) => {
+        setIsChatOpen(false);
+        setMessages([]);
+        setUnreadCount(0);
+        setChatText("");
+        seenMsgKeysRef.current.clear();
+        setSelectedCell(null);
+        setValidMoves([]);
+        if (targetGameId) {
+          try { await apiCall({ action: "delete_messages", game_id: targetGameId }); } catch (e) {}
+        }
+        setGameId(null);
+        setGame(null);
+        localStorage.removeItem("multi_game_id");
+        finishingGameRef.current = false;
+      };
+
+      const selectGame = (type) => {
+        setSelectedGameType(type);
+        setOnlineUsers([]);
+        localStorage.setItem("multi_game_type", type);
+      };
+
+      const backToHub = () => {
+        setSelectedGameType("");
+        setOnlineUsers([]);
+        localStorage.removeItem("multi_game_type");
+      };
+
+      // Polling Hub / Lobby (Heartbeat + invitations filtrées par jeu)
+      useEffect(() => {
+        if (!user || gameId) return;
+        const poll = async () => {
+          try {
+            const res = await apiCall({
+              action: "heartbeat",
+              username: user.username,
+              game_type: selectedGameType
+            });
+            if (res.success) {
+              setOnlineCounts(res.online_counts || { dames: 0, morpion: 0, puissance4: 0 });
+              setOnlineUsers(res.online_users || []);
+              if (res.active_game_id) {
+                if (res.active_game_type) {
+                  setSelectedGameType(res.active_game_type);
+                  localStorage.setItem("multi_game_type", res.active_game_type);
+                }
+                setGameId(res.active_game_id);
+                localStorage.setItem("multi_game_id", res.active_game_id);
+                return;
+              }
+              (res.pending_invites || []).forEach(inv => {
+                if (!shownInvitesRef.current.has(inv.id)) {
+                  shownInvitesRef.current.add(inv.id);
+                  const meta = getGameMeta(inv.game_type);
+                  Swal.fire({
+                    title: "Nouvelle invitation !",
+                    text: `${inv.from_user} vous invite à une partie de ${meta.name}.`,
+                    icon: "question",
+                    showCancelButton: true,
+                    confirmButtonText: "Accepter",
+                    cancelButtonText: "Refuser",
+                    confirmButtonColor: "#22c55e"
+                  }).then(async (choice) => {
+                    const status = choice.isConfirmed ? "accepted" : "rejected";
+                    try {
+                      const resp = await apiCall({ action: "respond_invite", invite_id: inv.id, status });
+                      if (resp && resp.success && resp.game_id) {
+                        if (resp.game_type) {
+                          setSelectedGameType(resp.game_type);
+                          localStorage.setItem("multi_game_type", resp.game_type);
+                        }
+                        setGameId(resp.game_id);
+                        localStorage.setItem("multi_game_id", resp.game_id);
+                      } else if (resp && resp.success === false) {
+                        Swal.fire({ toast: true, position: "top", icon: "error", title: resp.message || "Erreur lors de la réponse", showConfirmButton: false, timer: 2500 });
+                      }
+                    } catch (err) {
+                      Swal.fire({ toast: true, position: "top", icon: "error", title: "Erreur réseau lors de la réponse", showConfirmButton: false, timer: 2500 });
+                    }
+                  });
+                }
+              });
+            }
+          } catch (e) {}
+        };
+        poll();
+        const interval = setInterval(poll, 4000);
+        return () => clearInterval(interval);
+      }, [user, gameId, selectedGameType]);
+
+      // Polling Partie en cours + Chat
+      useEffect(() => {
+        if (!user || !gameId) return;
+        finishingGameRef.current = false;
+        whiteDirRef.current = null;
+
+        const pollGame = async () => {
+          if (finishingGameRef.current) return;
+          try {
+            const res = await apiCall({ action: "get_game", game_id: gameId });
+            if (res.success && res.game) {
+              const normalized = normalizeGame(res.game);
+              if (normalized.game_type === "dames" && whiteDirRef.current === null && normalized.board.length === 8) {
+                whiteDirRef.current = detectWhiteDir(normalized.board);
+              }
+              if (!movingRef.current) setGame(normalized);
+
+              const fetchedMsgs = res.messages || [];
+              setMessages(fetchedMsgs);
+
+              if (isChatOpenRef.current) {
+                fetchedMsgs.forEach((m, idx) => seenMsgKeysRef.current.add(getMessageKey(m, idx)));
+                setUnreadCount(0);
+              } else {
+                let newUnread = 0;
+                fetchedMsgs.forEach((m, idx) => {
+                  const key = getMessageKey(m, idx);
+                  if (m.sender !== user.username && !seenMsgKeysRef.current.has(key)) newUnread++;
+                });
+                setUnreadCount(newUnread);
+              }
+
+              // Vérifier si un joueur est bloqué aux Dames
+              if (
+                normalized.game_type === "dames" &&
+                normalized.status === "playing" &&
+                normalized.board.length === 8 &&
+                !movingRef.current &&
+                !hasAnyDamesMove(normalized.board, normalized.current_turn, whiteDirRef.current ?? -1)
+              ) {
+                finishingGameRef.current = true;
+                const currentGameId = gameId;
+                const blockedWinner = normalized.current_turn === "w" ? normalized.player_black : normalized.player_white;
+                try { await apiCall({ action: "leave_game", game_id: currentGameId, winner: blockedWinner }); } catch (err) {}
+                await cleanupFinishedGame(currentGameId);
+                showEndModal(blockedWinner, user.username, " (aucun déplacement possible)");
+                return;
+              }
+
+              if (normalized.status === "finished" && !finishingGameRef.current) {
+                finishingGameRef.current = true;
+                const currentGameId = gameId;
+                const finalWinner = normalized.winner;
+                await cleanupFinishedGame(currentGameId);
+                showEndModal(finalWinner, user.username);
+              }
+            }
+          } catch (e) {}
+        };
+        pollGame();
+        const interval = setInterval(pollGame, 2500);
+        return () => clearInterval(interval);
+      }, [user, gameId]);
+
+      const handleAuth = async (e) => {
+        e.preventDefault();
+        if (API_URL === "YOUR_APPS_SCRIPT_URL_HERE") {
+          return Swal.fire("Configuration requise", "Veuillez d'abord renseigner votre API_URL Google Apps Script dans index.html.", "warning");
+        }
+        setLoading(true);
+        try {
+          const res = await apiCall({ action: authMode, username, password });
+          if (res.success) {
+            setUser(res.user);
+            localStorage.setItem("multi_game_user", JSON.stringify(res.user));
+          } else {
+            Swal.fire("Erreur", res.message, "error");
+          }
+        } catch (err) {
+          Swal.fire("Erreur réseau", "Impossible de contacter le serveur.", "error");
+        }
+        setLoading(false);
+      };
+
+      const logout = () => {
+        localStorage.removeItem("multi_game_user");
+        localStorage.removeItem("multi_game_id");
+        localStorage.removeItem("multi_game_type");
+        setUser(null);
+        setSelectedGameType("");
+        setGameId(null);
+        setGame(null);
+        setMessages([]);
+        setUnreadCount(0);
+        setIsChatOpen(false);
+        seenMsgKeysRef.current.clear();
+        shownInvitesRef.current.clear();
+      };
+
+      const invitePlayer = async (target) => {
+        try {
+          const res = await apiCall({
+            action: "send_invite",
+            from_user: user.username,
+            to_user: target,
+            game_type: selectedGameType
+          });
+          if (res && res.success) {
+            Swal.fire({
+              toast: true, position: "top", icon: "success",
+              title: `Invitation envoyée à ${target}`,
+              showConfirmButton: false, timer: 2200
+            });
+          } else {
+            Swal.fire({
+              toast: true, position: "top", icon: "error",
+              title: (res && res.message) || "Impossible d'envoyer l'invitation",
+              showConfirmButton: false, timer: 2500
+            });
+          }
+        } catch (err) {
+          Swal.fire({
+            toast: true, position: "top", icon: "error",
+            title: "Erreur réseau lors de l'envoi de l'invitation",
+            showConfirmButton: false, timer: 2500
+          });
+        }
+      };
+
+      const myColor = game
+        ? (normalizeText(game.player_white) === normalizeText(user?.username)
+            ? "w"
+            : normalizeText(game.player_black) === normalizeText(user?.username)
+              ? "b"
+              : null)
+        : null;
+      const isMyTurn = Boolean(game && myColor && game.current_turn === myColor && game.status === "playing");
+
+      const submitMove = async (newBoard, nextTurn, winner = "", extraText = "") => {
+        movingRef.current = true;
+        setGame(prev => ({
+          ...prev,
+          board: newBoard,
+          current_turn: nextTurn,
+          ...(winner ? { winner, status: "finished" } : {})
+        }));
+        try {
+          const currentGameId = game.game_id || gameId;
+          await apiCall({
+            action: "make_move",
+            game_id: currentGameId,
+            board_state: newBoard,
+            next_turn: nextTurn,
+            winner
+          });
+          if (winner && !finishingGameRef.current) {
+            finishingGameRef.current = true;
+            await cleanupFinishedGame(currentGameId);
+            showEndModal(winner, user.username, extraText);
+          }
+        } catch (e) {
+          Swal.fire({ toast: true, position: "top", icon: "error", title: "Erreur réseau lors du coup", showConfirmButton: false, timer: 2000 });
+        } finally {
+          movingRef.current = false;
+        }
+      };
+
+      /* ---- Clic Dames ---- */
+      const handleDamesClick = async (r, c) => {
+        if (!isMyTurn || movingRef.current) return;
+        const move = validMoves.find(m => m.r === r && m.c === c);
+        if (move && selectedCell) {
+          const newBoard = game.board.map(row => [...row]);
+          let piece = String(newBoard[selectedCell.r][selectedCell.c]).trim();
+          newBoard[selectedCell.r][selectedCell.c] = 0;
+          if (move.capture) newBoard[move.capture.r][move.capture.c] = 0;
+
+          const wPromoRow = (whiteDirRef.current ?? -1) === -1 ? 0 : 7;
+          const bPromoRow = wPromoRow === 0 ? 7 : 0;
+          if (piece === "w" && r === wPromoRow) piece = "W";
+          if (piece === "b" && r === bPromoRow) piece = "B";
+          newBoard[r][c] = piece;
+
+          let whiteCount = 0, blackCount = 0;
+          newBoard.flat().forEach(cell => {
+            const p = isEmptyCell(cell) ? "" : String(cell).trim();
+            if (p === "w" || p === "W") whiteCount++;
+            if (p === "b" || p === "B") blackCount++;
+          });
+          const nextTurn = myColor === "w" ? "b" : "w";
+          let winner = "";
+          let extra = "";
+          if (blackCount === 0) winner = game.player_white;
+          else if (whiteCount === 0) winner = game.player_black;
+          else if (!hasAnyDamesMove(newBoard, nextTurn, whiteDirRef.current ?? -1)) {
+            winner = nextTurn === "w" ? game.player_black : game.player_white;
+            extra = " (aucun déplacement possible)";
+          }
+          setSelectedCell(null);
+          setValidMoves([]);
+          await submitMove(newBoard, nextTurn, winner, extra);
+          return;
+        }
+
+        const raw = game.board[r][c];
+        const cell = isEmptyCell(raw) ? "" : String(raw).trim();
+        if (cell && ((myColor === "w" && (cell === "w" || cell === "W")) || (myColor === "b" && (cell === "b" || cell === "B")))) {
+          setSelectedCell({ r, c });
+          setValidMoves(getValidDamesMoves(game.board, r, c, whiteDirRef.current ?? -1));
+        } else {
+          setSelectedCell(null);
+          setValidMoves([]);
+        }
+      };
+
+      /* ---- Clic Morpion ---- */
+      const handleMorpionClick = async (r, c) => {
+        if (!isMyTurn || movingRef.current) return;
+        if (game.board[r][c]) return;
+        const newBoard = game.board.map(row => [...row]);
+        const mark = myColor === "w" ? "X" : "O";
+        newBoard[r][c] = mark;
+        const result = checkMorpionWinner(newBoard);
+        let winner = "";
+        if (result) {
+          winner = result.mark === "DRAW" ? "DRAW" : (result.mark === "X" ? game.player_white : game.player_black);
+        }
+        const nextTurn = myColor === "w" ? "b" : "w";
+        await submitMove(newBoard, nextTurn, winner);
+      };
+
+      /* ---- Clic Puissance 4 ---- */
+      const handleP4Click = async (col) => {
+        if (!isMyTurn || movingRef.current) return;
+        let targetRow = -1;
+        for (let r = 5; r >= 0; r--) {
+          if (!game.board[r][col]) {
+            targetRow = r;
+            break;
+          }
+        }
+        if (targetRow === -1) return;
+        const newBoard = game.board.map(row => [...row]);
+        const mark = myColor === "w" ? "Y" : "R";
+        newBoard[targetRow][col] = mark;
+        const result = checkP4Winner(newBoard);
+        let winner = "";
+        if (result) {
+          winner = result.mark === "DRAW" ? "DRAW" : (result.mark === "Y" ? game.player_white : game.player_black);
+        }
+        const nextTurn = myColor === "w" ? "b" : "w";
+        await submitMove(newBoard, nextTurn, winner);
+      };
+
+      const handleSendChat = async (e) => {
+        e.preventDefault();
+        if (!chatText.trim()) return;
+        const text = chatText;
+        setChatText("");
+        const tempMsg = { id: Date.now(), sender: user.username, text, timestamp: "..." };
+        seenMsgKeysRef.current.add(String(tempMsg.id));
+        setMessages(prev => [...prev, tempMsg]);
+        await apiCall({ action: "send_message", game_id: gameId, sender: user.username, text });
+      };
+
+      const handleQuitGame = () => {
+        Swal.fire({
+          title: "Quitter la partie ?",
+          text: "Vous serez déclaré perdant.",
+          icon: "warning",
+          showCancelButton: true,
+          confirmButtonText: "Oui, quitter",
+          cancelButtonText: "Annuler"
+        }).then(async (res) => {
+          if (res.isConfirmed) {
+            finishingGameRef.current = true;
+            const currentGameId = gameId;
+            const opponent = game.player_white === user.username ? game.player_black : game.player_white;
+            try { await apiCall({ action: "leave_game", game_id: currentGameId, winner: opponent }); } catch (e) {}
+            await cleanupFinishedGame(currentGameId);
+          }
+        });
+      };
+
+      const openChatModal = () => {
+        messages.forEach((m, idx) => seenMsgKeysRef.current.add(getMessageKey(m, idx)));
+        setUnreadCount(0);
+        setIsChatOpen(true);
+      };
+
+      const closeChatModal = () => {
+        messages.forEach((m, idx) => seenMsgKeysRef.current.add(getMessageKey(m, idx)));
+        setUnreadCount(0);
+        setIsChatOpen(false);
+      };
+
+      const inGameView = Boolean(user && gameId);
+      const currentGameMeta = getGameMeta(inGameView && game ? game.game_type : selectedGameType);
+
+      const p1Label = game?.game_type === "morpion" ? "X" : (game?.game_type === "puissance4" ? "Jaune" : "Blancs");
+      const p2Label = game?.game_type === "morpion" ? "O" : (game?.game_type === "puissance4" ? "Rouge" : "Noirs");
+
+      return (
+        <div className={`app-shell ${inGameView ? "in-game" : ""}`}>
+          <header className="app-header">
+            <div className="d-flex align-items-center gap-2">
+              <i className="fa-solid fa-gamepad text-warning fs-4"></i>
+              <span className="fw-bold fs-6">
+                {inGameView ? currentGameMeta.name : (selectedGameType ? currentGameMeta.name : "Jeux Online")}
+              </span>
+            </div>
+            {user && (
+              <div className="d-flex align-items-center gap-2">
+                {inGameView && (
+                  <button
+                    type="button"
+                    onClick={openChatModal}
+                    className={`chat-notif-btn ${unreadCount > 0 ? "has-unread" : ""}`}
+                    aria-label="Ouvrir la discussion"
+                  >
+                    <i className={`fa-solid ${unreadCount > 0 ? "fa-bell" : "fa-comments"}`}></i>
+                    {unreadCount > 0 && (
+                      <span className="chat-notif-badge">{unreadCount > 9 ? "9+" : unreadCount}</span>
+                    )}
+                  </button>
+                )}
+                <span className="badge bg-primary">
+                  <i className="fa-solid fa-user me-1"></i>{user.username}
+                </span>
+                <button onClick={logout} className="btn btn-sm btn-outline-danger" title="Déconnexion">
+                  <i className="fa-solid fa-right-from-bracket"></i>
+                </button>
+              </div>
+            )}
+          </header>
+
+          <main className="app-main">
+            {!user ? (
+              /* AUTHENTIFICATION */
+              <div className="app-card p-4 mt-4 shadow">
+                <h4 className="text-center mb-3 fw-bold">
+                  {authMode === "login" ? "Connexion" : "Inscription"}
+                </h4>
+                <form onSubmit={handleAuth}>
+                  <div className="mb-3">
+                    <label className="form-label">Nom d'utilisateur</label>
+                    <input type="text" className="form-control bg-dark text-white border-secondary" value={username} onChange={e => setUsername(e.target.value)} required />
+                  </div>
+                  <div className="mb-3">
+                    <label className="form-label">Mot de passe</label>
+                    <input type="password" className="form-control bg-dark text-white border-secondary" value={password} onChange={e => setPassword(e.target.value)} required />
+                  </div>
+                  <button type="submit" className="btn btn-primary w-100 fw-bold" disabled={loading}>
+                    {loading ? "Chargement..." : (authMode === "login" ? "Se connecter" : "Créer un compte")}
+                  </button>
+                </form>
+                <div className="text-center mt-3">
+                  <button className="btn btn-link text-info text-decoration-none" onClick={() => setAuthMode(authMode === "login" ? "register" : "login")}>
+                    {authMode === "login" ? "Pas de compte ? S'inscrire" : "Déjà un compte ? Se connecter"}
+                  </button>
+                </div>
+              </div>
+            ) : !gameId && !selectedGameType ? (
+              /* HUB : CHOIX DU JEU */
+              <div className="mt-2 d-flex flex-column gap-3">
+                <div className="text-center mb-1">
+                  <h5 className="fw-bold mb-1">Choisissez un jeu</h5>
+                  <p className="text-secondary small mb-0">Entrez dans un salon pour voir les joueurs connectés et envoyer une invitation.</p>
+                </div>
+                {GAMES_CATALOG.map(g => (
+                  <div key={g.id} className="game-hub-card" onClick={() => selectGame(g.id)}>
+                    <div className="game-hub-icon" style={{ background: g.bg, color: g.color }}>
+                      <i className={`fa-solid ${g.icon}`}></i>
+                    </div>
+                    <div className="flex-grow-1">
+                      <div className="d-flex justify-content-between align-items-center mb-1">
+                        <span className="fw-bold">{g.name}</span>
+                        <span className="badge bg-dark border border-secondary text-success">
+                          <i className="fa-solid fa-circle me-1" style={{ fontSize: "0.45rem" }}></i>
+                          {onlineCounts[g.id] || 0} en ligne
+                        </span>
+                      </div>
+                      <div className="text-secondary small">{g.desc}</div>
+                    </div>
+                    <i className="fa-solid fa-chevron-right text-secondary"></i>
+                  </div>
+                ))}
+              </div>
+            ) : !gameId ? (
+              /* LOBBY DU JEU CHOISI */
+              <div className="app-card p-3 mt-2">
+                <div className="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom border-secondary">
+                  <div>
+                    <h5 className="mb-0 fw-bold">
+                      <i className={`fa-solid ${currentGameMeta.icon} me-2`} style={{ color: currentGameMeta.color }}></i>
+                      {currentGameMeta.name}
+                    </h5>
+                    <small className="text-secondary">Joueurs disponibles dans ce jeu</small>
+                  </div>
+                  <button onClick={backToHub} className="btn btn-sm btn-outline-light">
+                    <i className="fa-solid fa-arrow-left me-1"></i>Changer
+                  </button>
+                </div>
+
+                <div className="d-flex justify-content-between align-items-center mb-2">
+                  <span className="small text-secondary fw-semibold">
+                    <i className="fa-solid fa-circle text-success me-1 small"></i>Joueurs en ligne
+                  </span>
+                  <span className="badge bg-secondary">{onlineUsers.length}</span>
+                </div>
+
+                {onlineUsers.length === 0 ? (
+                  <div className="text-center text-secondary py-4">
+                    <i className="fa-solid fa-users-slash fs-2 mb-2"></i>
+                    <p className="mb-0 small">Aucun autre joueur connecté sur {currentGameMeta.name} pour le moment.</p>
+                  </div>
+                ) : (
+                  <div className="d-flex flex-column gap-2">
+                    {onlineUsers.map(u => (
+                      <div key={u} className="d-flex justify-content-between align-items-center p-2 rounded bg-dark border border-secondary">
+                        <span>
+                          <i className="fa-solid fa-circle text-success me-2" style={{ fontSize: "0.5rem" }}></i>
+                          {u}
+                        </span>
+                        <button onClick={() => invitePlayer(u)} className="btn btn-sm btn-success">
+                          <i className="fa-solid fa-paper-plane me-1"></i>Inviter
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              /* PARTIE EN COURS */
+              game && (
+                <>
+                  <div className="d-flex justify-content-between align-items-center app-card player-info-bar">
+                    <div className="small lh-sm">
+                      <div>
+                        <strong>{p1Label}:</strong> {game.player_white}{" "}
+                        {myColor === "w" && <span className="badge bg-light text-dark ms-1">Vous</span>}
+                      </div>
+                      <div>
+                        <strong>{p2Label}:</strong> {game.player_black}{" "}
+                        {myColor === "b" && <span className="badge bg-secondary ms-1">Vous</span>}
+                      </div>
+                    </div>
+                    <div className="text-end">
+                      <span className={`badge ${isMyTurn ? "bg-success" : "bg-warning text-dark"} mb-1`}>
+                        {isMyTurn ? "Votre tour" : `Tour : ${game.current_turn === "w" ? game.player_white : game.player_black}`}
+                      </span>
+                      <div>
+                        <button onClick={handleQuitGame} className="btn btn-sm btn-outline-danger py-0 px-2">Quitter</button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="board-wrapper">
+                    {/* DAMES 8x8 */}
+                    {game.game_type === "dames" && (
+                      <div className="board-container">
+                        {game.board.map((row, r) =>
+                          row.map((cell, c) => {
+                            const isDark = (r + c) % 2 === 1;
+                            const isSelected = selectedCell && selectedCell.r === r && selectedCell.c === c;
+                            const isValid = validMoves.some(m => m.r === r && m.c === c);
+                            const p = isEmptyCell(cell) ? "" : String(cell).trim();
+                            const isWhite = p === "w" || p === "W";
+                            const isKing = p === "W" || p === "B";
+                            return (
+                              <div
+                                key={`${r}-${c}`}
+                                className={`cell ${isDark ? "dark" : "light"} ${isSelected ? "selected" : ""} ${isValid ? "valid-move" : ""}`}
+                                onClick={() => handleDamesClick(r, c)}
+                              >
+                                {p !== "" && (
+                                  <div className={`piece ${isWhite ? "white" : "black"} ${isKing ? "king" : ""}`}>
+                                    {isKing && <i className="fa-solid fa-crown"></i>}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })
+                        )}
+                      </div>
+                    )}
+
+                    {/* MORPION 3x3 */}
+                    {game.game_type === "morpion" && (
+                      <div className="morpion-board">
+                        {game.board.map((row, r) =>
+                          row.map((cell, c) => (
+                            <div
+                              key={`${r}-${c}`}
+                              className={`morpion-cell ${cell ? `val-${cell}` : ""}`}
+                              onClick={() => handleMorpionClick(r, c)}
+                            >
+                              {cell}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+
+                    {/* PUISSANCE 4 (6x7) */}
+                    {game.game_type === "puissance4" && (
+                      <div className="p4-board">
+                        {game.board.map((row, r) =>
+                          row.map((cell, c) => (
+                            <div
+                              key={`${r}-${c}`}
+                              className={`p4-cell ${cell ? `val-${cell}` : ""}`}
+                              onClick={() => handleP4Click(c)}
+                            ></div>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </>
+              )
+            )}
+          </main>
+
+          {/* MODALE DISCUSSION */}
+          {inGameView && isChatOpen && (
+            <div className="chat-modal-backdrop" onClick={closeChatModal}>
+              <div className="chat-modal-card" onClick={e => e.stopPropagation()}>
+                <div className="chat-modal-header">
+                  <div className="fw-bold small d-flex align-items-center gap-2">
+                    <i className="fa-solid fa-comments text-info"></i>
+                    <span>Discussion de la partie</span>
+                  </div>
+                  <button type="button" className="btn-close btn-close-white btn-sm" onClick={closeChatModal} aria-label="Fermer"></button>
+                </div>
+                <div className="chat-box">
+                  {messages.length === 0 ? (
+                    <div className="text-center text-secondary small my-auto">Aucun message pour le moment.</div>
+                  ) : (
+                    messages.map((m, idx) => (
+                      <div key={getMessageKey(m, idx)} className={`msg-bubble ${m.sender === user.username ? "msg-me" : "msg-other"}`}>
+                        <div>{m.text}</div>
+                        <span className="msg-time">{m.sender !== user.username ? `${m.sender} · ` : ""}{formatMessageTime(m.timestamp)}</span>
+                      </div>
+                    ))
+                  )}
+                  <div ref={chatEndRef} />
+                </div>
+                <form onSubmit={handleSendChat} className="chat-modal-footer">
+                  <div className="input-group input-group-sm">
+                    <input
+                      type="text"
+                      className="form-control bg-dark text-white border-secondary"
+                      placeholder="Écrire un message..."
+                      value={chatText}
+                      onChange={e => setChatText(e.target.value)}
+                      autoFocus
+                    />
+                    <button type="submit" className="btn btn-primary" aria-label="Envoyer">
+                      <i className="fa-solid fa-paper-plane"></i>
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
+
+          {/* FOOTER FIXE */}
+          <footer className="app-footer">
+            <div className="credit-line">Créé Par : M.Seddik ELidrissi</div>
+            <a href="https://mywebs-steel.vercel.app/" target="_blank" rel="noopener noreferrer" className="portfolio-link">
+              Visitez mon Portfolio
+            </a>
+          </footer>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
