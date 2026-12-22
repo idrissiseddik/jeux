@@ -270,6 +270,31 @@
       box-shadow: 0 0 0 3px #22c55e, 0 0 12px #22c55e;
     }
 
+    /* Billard 8-Ball */
+    .billard-wrap {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .billard-canvas {
+      width: min(100%, 300px, calc((100dvh - var(--header-h) - var(--footer-h) - 180px) * 0.666));
+      aspect-ratio: 2 / 3;
+      border-radius: 14px;
+      border: 6px solid #78350f;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.55);
+      touch-action: none;
+      cursor: crosshair;
+      background: #14532d;
+    }
+    .billard-controls {
+      width: min(100%, 320px);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
     /* Notification Chat */
     .chat-notif-btn {
       position: relative;
@@ -364,7 +389,7 @@
 
   <script type="text/babel">
     // ⚠️ REMPLACEZ CETTE URL PAR LA NOUVELLE URL DE VOTRE GOOGLE APPS SCRIPT DÉPLOYÉ
-    const API_URL = "https://script.google.com/macros/s/AKfycbwU_9I7Thu5k5cH10NexUbFQxFXaf7F_1iddGIfmLvuIDGzsG9s5Kr7CW6h6VL_DOU_NA/exec";
+    const API_URL = "https://script.google.com/macros/s/AKfycbwuXNtCe3t97htGBottK1fFqzdRvuA3zgEe-d_STXigq7QFKL48dV0zIfbrRxdS7cqF/exec";
 
     const GAMES_CATALOG = [
       {
@@ -390,6 +415,14 @@
         icon: "fa-circle-dot",
         bg: "rgba(239, 68, 68, 0.18)",
         color: "#f87171"
+      },
+      {
+        id: "billard",
+        name: "Billard (8-Ball)",
+        desc: "Empochez les billes colorées puis la noire (8) pour gagner.",
+        icon: "fa-circle",
+        bg: "rgba(34, 197, 94, 0.18)",
+        color: "#4ade80"
       }
     ];
 
@@ -567,13 +600,370 @@
       return {
         ...rawGame,
         game_type: gameType,
-        board: Array.isArray(board) ? board : [],
+        board: gameType === "billard" ? (board && typeof board === "object" ? board : { balls: [], scores: { w: 0, b: 0 }, lastInfo: "" }) : (Array.isArray(board) ? board : []),
         current_turn: turn,
         status: status === "active" ? "playing" : status,
         player_white: String(rawGame.player_white ?? "").trim(),
         player_black: String(rawGame.player_black ?? "").trim(),
         winner: String(rawGame.winner ?? "").trim()
       };
+    }
+
+    /* ========= COMPOSANT BILLARD (8-BALL SIMPLIFIÉ) ========= */
+    const B_W = 360, B_H = 540, B_R = 11, B_PR = 19, B_MARGIN = 16;
+    const B_POCKETS = [
+      { x: B_MARGIN, y: B_MARGIN },
+      { x: B_W - B_MARGIN, y: B_MARGIN },
+      { x: B_MARGIN - 2, y: B_H / 2 },
+      { x: B_W - B_MARGIN + 2, y: B_H / 2 },
+      { x: B_MARGIN, y: B_H - B_MARGIN },
+      { x: B_W - B_MARGIN, y: B_H - B_MARGIN }
+    ];
+
+    function BillardBoard({ game, myColor, isMyTurn, onFinishShot }) {
+      const canvasRef = useRef(null);
+      const ballsRef = useRef([]);
+      const [angle, setAngle] = useState(-Math.PI / 2);
+      const [power, setPower] = useState(65);
+      const [shooting, setShooting] = useState(false);
+      const draggingRef = useRef(false);
+      const animRef = useRef(null);
+
+      // Sync balls from server state when not shooting
+      useEffect(() => {
+        if (!shooting && game?.board?.balls) {
+          ballsRef.current = game.board.balls.map(b => ({ ...b, vx: 0, vy: 0 }));
+          drawTable();
+        }
+      }, [game?.board, shooting]);
+
+      useEffect(() => {
+        drawTable();
+      }, [angle, power, isMyTurn, shooting]);
+
+      useEffect(() => {
+        return () => { if (animRef.current) cancelAnimationFrame(animRef.current); };
+      }, []);
+
+      const drawTable = () => {
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const ctx = canvas.getContext("2d");
+        ctx.clearRect(0, 0, B_W, B_H);
+
+        // Tapis vert
+        const grad = ctx.createRadialGradient(B_W / 2, B_H / 2, 30, B_W / 2, B_H / 2, 340);
+        grad.addColorStop(0, "#15803d");
+        grad.addColorStop(1, "#14532d");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, B_W, B_H);
+
+        // Ligne de départ (baulk line)
+        ctx.strokeStyle = "rgba(255,255,255,0.18)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(B_MARGIN, 410);
+        ctx.lineTo(B_W - B_MARGIN, 410);
+        ctx.stroke();
+
+        // Point du triangle
+        ctx.fillStyle = "rgba(255,255,255,0.35)";
+        ctx.beginPath();
+        ctx.arc(B_W / 2, 140, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bandes intérieures
+        ctx.strokeStyle = "#166534";
+        ctx.lineWidth = 6;
+        ctx.strokeRect(B_MARGIN - 3, B_MARGIN - 3, B_W - 2 * B_MARGIN + 6, B_H - 2 * B_MARGIN + 6);
+
+        // 6 Poches (trous)
+        B_POCKETS.forEach(p => {
+          ctx.fillStyle = "#020617";
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, B_PR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = "#451a03";
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        });
+
+        const balls = ballsRef.current || [];
+        const cue = balls.find(b => b.id === 0 && !b.potted);
+
+        // Ligne de visée et queue de billard si c'est mon tour
+        if (cue && isMyTurn && !shooting) {
+          ctx.save();
+          ctx.strokeStyle = "rgba(255,255,255,0.65)";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([6, 6]);
+          ctx.beginPath();
+          ctx.moveTo(cue.x, cue.y);
+          ctx.lineTo(cue.x + Math.cos(angle) * 140, cue.y + Math.sin(angle) * 140);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Queue derrière la bille blanche
+          const pullBack = 16 + (power / 100) * 32;
+          const sx = cue.x - Math.cos(angle) * pullBack;
+          const sy = cue.y - Math.sin(angle) * pullBack;
+          const ex = cue.x - Math.cos(angle) * (pullBack + 115);
+          const ey = cue.y - Math.sin(angle) * (pullBack + 115);
+          ctx.strokeStyle = "#d97706";
+          ctx.lineWidth = 6;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(ex, ey);
+          ctx.stroke();
+          ctx.strokeStyle = "#fef3c7";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(sx, sy);
+          ctx.lineTo(cue.x - Math.cos(angle) * (pullBack + 6), cue.y - Math.sin(angle) * (pullBack + 6));
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Billes
+        balls.forEach(b => {
+          if (b.potted) return;
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(b.x + 2, b.y + 3, B_R, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(0,0,0,0.32)";
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, B_R, 0, Math.PI * 2);
+          ctx.fillStyle = b.color;
+          ctx.fill();
+          ctx.lineWidth = 1.2;
+          ctx.strokeStyle = b.id === 8 ? "#64748b" : "rgba(0,0,0,0.45)";
+          ctx.stroke();
+
+          // Reflet brillant
+          ctx.beginPath();
+          ctx.arc(b.x - 3.5, b.y - 3.5, 3, 0, Math.PI * 2);
+          ctx.fillStyle = "rgba(255,255,255,0.55)";
+          ctx.fill();
+
+          // Numéro
+          if (b.id > 0) {
+            ctx.fillStyle = b.id === 8 ? "#ffffff" : "#ffffff";
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, 4.8, 0, Math.PI * 2);
+            ctx.fillStyle = "#ffffff";
+            ctx.fill();
+            ctx.fillStyle = "#0f172a";
+            ctx.font = "bold 7.5px sans-serif";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(String(b.id), b.x, b.y + 0.5);
+          }
+          ctx.restore();
+        });
+      };
+
+      const updateAimFromEvent = (e) => {
+        if (!isMyTurn || shooting) return;
+        const canvas = canvasRef.current;
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const x = ((clientX - rect.left) / rect.width) * B_W;
+        const y = ((clientY - rect.top) / rect.height) * B_H;
+        const cue = ballsRef.current.find(b => b.id === 0 && !b.potted);
+        if (!cue) return;
+        setAngle(Math.atan2(y - cue.y, x - cue.x));
+      };
+
+      const handleShoot = () => {
+        if (!isMyTurn || shooting) return;
+        const cue = ballsRef.current.find(b => b.id === 0 && !b.potted);
+        if (!cue) return;
+
+        setShooting(true);
+        const speed = 3.5 + (power / 100) * 14.5;
+        cue.vx = Math.cos(angle) * speed;
+        cue.vy = Math.sin(angle) * speed;
+
+        const pottedThisTurn = [];
+        let scratched = false;
+        let blackPotted = false;
+
+        const stepPhysics = () => {
+          const balls = ballsRef.current;
+          const subSteps = 3;
+
+          for (let s = 0; s < subSteps; s++) {
+            // Déplacement & rebonds bandes
+            for (const b of balls) {
+              if (b.potted) continue;
+              b.x += b.vx / subSteps;
+              b.y += b.vy / subSteps;
+
+              // Détection poche avant rebond
+              let fell = false;
+              for (const p of B_POCKETS) {
+                const dx = b.x - p.x, dy = b.y - p.y;
+                if (Math.hypot(dx, dy) < B_PR) {
+                  fell = true;
+                  break;
+                }
+              }
+              if (fell) {
+                b.potted = true;
+                b.vx = 0; b.vy = 0;
+                if (b.id === 0) scratched = true;
+                else if (b.id === 8) blackPotted = true;
+                else pottedThisTurn.push(b.id);
+                continue;
+              }
+
+              if (b.x - B_R < B_MARGIN) { b.x = B_MARGIN + B_R; b.vx = Math.abs(b.vx) * 0.85; }
+              if (b.x + B_R > B_W - B_MARGIN) { b.x = B_W - B_MARGIN - B_R; b.vx = -Math.abs(b.vx) * 0.85; }
+              if (b.y - B_R < B_MARGIN) { b.y = B_MARGIN + B_R; b.vy = Math.abs(b.vy) * 0.85; }
+              if (b.y + B_R > B_H - B_MARGIN) { b.y = B_H - B_MARGIN - B_R; b.vy = -Math.abs(b.vy) * 0.85; }
+            }
+
+            // Collisions élastiques bille-bille
+            for (let i = 0; i < balls.length; i++) {
+              const a = balls[i];
+              if (a.potted) continue;
+              for (let j = i + 1; j < balls.length; j++) {
+                const b = balls[j];
+                if (b.potted) continue;
+                const dx = b.x - a.x, dy = b.y - a.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist > 0 && dist < B_R * 2) {
+                  const nx = dx / dist, ny = dy / dist;
+                  const overlap = (B_R * 2 - dist) / 2;
+                  a.x -= nx * overlap; a.y -= ny * overlap;
+                  b.x += nx * overlap; b.y += ny * overlap;
+
+                  const dvx = a.vx - b.vx, dvy = a.vy - b.vy;
+                  const dot = dvx * nx + dvy * ny;
+                  if (dot > 0) {
+                    const impulse = dot * 0.96;
+                    a.vx -= impulse * nx; a.vy -= impulse * ny;
+                    b.vx += impulse * nx; b.vy += impulse * ny;
+                  }
+                }
+              }
+            }
+          }
+
+          // Friction & vérification arrêt
+          let moving = false;
+          for (const b of balls) {
+            if (b.potted) continue;
+            b.vx *= 0.985;
+            b.vy *= 0.985;
+            if (Math.hypot(b.vx, b.vy) < 0.14) { b.vx = 0; b.vy = 0; }
+            else moving = true;
+          }
+
+          drawTable();
+
+          if (moving) {
+            animRef.current = requestAnimationFrame(stepPhysics);
+          } else {
+            // Fin du coup : replacer la blanche si scratch
+            if (scratched) {
+              const cBall = balls.find(b => b.id === 0);
+              if (cBall) { cBall.potted = false; cBall.x = B_W / 2; cBall.y = 410; cBall.vx = 0; cBall.vy = 0; }
+            }
+
+            const scores = { ...(game.board.scores || { w: 0, b: 0 }) };
+            scores[myColor] = (scores[myColor] || 0) + pottedThisTurn.length;
+
+            const remainingTargets = balls.filter(b => b.type === "target" && !b.potted).length;
+            const opp = myColor === "w" ? "b" : "w";
+            let winner = "";
+            let extra = "";
+            let lastInfo = "";
+            let nextTurn = opp;
+
+            if (blackPotted) {
+              if (remainingTargets === 0 && !scratched) {
+                winner = myColor === "w" ? game.player_white : game.player_black;
+                extra = " (bille 8 empochée !)";
+              } else {
+                winner = opp === "w" ? game.player_white : game.player_black;
+                extra = " (bille 8 empochée trop tôt)";
+              }
+            } else if (scratched) {
+              lastInfo = "Faute ! Bille blanche empochée.";
+              nextTurn = opp;
+            } else if (pottedThisTurn.length > 0) {
+              lastInfo = `+${pottedThisTurn.length} bille(s) ! Vous rejouez.`;
+              nextTurn = myColor;
+            } else {
+              lastInfo = "Aucune bille empochée.";
+              nextTurn = opp;
+            }
+
+            const cleanBalls = balls.map(({ vx, vy, ...rest }) => ({
+              ...rest,
+              x: Math.round(rest.x * 10) / 10,
+              y: Math.round(rest.y * 10) / 10
+            }));
+
+            setShooting(false);
+            onFinishShot({ balls: cleanBalls, scores, lastInfo }, nextTurn, winner, extra);
+          }
+        };
+
+        animRef.current = requestAnimationFrame(stepPhysics);
+      };
+
+      const scores = game?.board?.scores || { w: 0, b: 0 };
+      const targetsLeft = (game?.board?.balls || []).filter(b => b.type === "target" && !b.potted).length;
+
+      return (
+        <div className="billard-wrap">
+          <div className="d-flex gap-2 small fw-bold flex-wrap justify-content-center">
+            <span className="badge bg-primary">J1 : {scores.w || 0}</span>
+            <span className="badge bg-dark border border-secondary">Reste : {targetsLeft} + ⑧</span>
+            <span className="badge bg-danger">J2 : {scores.b || 0}</span>
+          </div>
+          {game?.board?.lastInfo && (
+            <div className="small text-info text-center">{game.board.lastInfo}</div>
+          )}
+          <canvas
+            ref={canvasRef}
+            width={B_W}
+            height={B_H}
+            className="billard-canvas"
+            onMouseDown={e => { draggingRef.current = true; updateAimFromEvent(e); }}
+            onMouseMove={e => { if (draggingRef.current) updateAimFromEvent(e); }}
+            onMouseUp={() => { draggingRef.current = false; }}
+            onMouseLeave={() => { draggingRef.current = false; }}
+            onTouchStart={e => { draggingRef.current = true; updateAimFromEvent(e); }}
+            onTouchMove={e => { if (draggingRef.current) updateAimFromEvent(e); }}
+            onTouchEnd={() => { draggingRef.current = false; }}
+          />
+          {isMyTurn && (
+            <div className="billard-controls">
+              <span className="small text-secondary fw-semibold">Force</span>
+              <input
+                type="range"
+                min="15"
+                max="100"
+                value={power}
+                onChange={e => setPower(Number(e.target.value))}
+                className="form-range flex-grow-1"
+                disabled={shooting}
+              />
+              <button className="btn btn-sm btn-success fw-bold px-3" onClick={handleShoot} disabled={shooting}>
+                {shooting ? "..." : "Tirer"}
+              </button>
+            </div>
+          )}
+        </div>
+      );
     }
 
     function App() {
@@ -587,7 +977,7 @@
       const [loading, setLoading] = useState(false);
 
       const [selectedGameType, setSelectedGameType] = useState(() => localStorage.getItem("multi_game_type") || "");
-      const [onlineCounts, setOnlineCounts] = useState({ dames: 0, morpion: 0, puissance4: 0 });
+      const [onlineCounts, setOnlineCounts] = useState({ dames: 0, morpion: 0, puissance4: 0, billard: 0 });
       const [onlineUsers, setOnlineUsers] = useState([]);
 
       const [gameId, setGameId] = useState(() => localStorage.getItem("multi_game_id") || null);
@@ -673,7 +1063,7 @@
               game_type: selectedGameType
             });
             if (res.success) {
-              setOnlineCounts(res.online_counts || { dames: 0, morpion: 0, puissance4: 0 });
+              setOnlineCounts(res.online_counts || { dames: 0, morpion: 0, puissance4: 0, billard: 0 });
               setOnlineUsers(res.online_users || []);
               if (res.active_game_id) {
                 if (res.active_game_type) {
@@ -1023,8 +1413,8 @@
       const inGameView = Boolean(user && gameId);
       const currentGameMeta = getGameMeta(inGameView && game ? game.game_type : selectedGameType);
 
-      const p1Label = game?.game_type === "morpion" ? "X" : (game?.game_type === "puissance4" ? "Jaune" : "Blancs");
-      const p2Label = game?.game_type === "morpion" ? "O" : (game?.game_type === "puissance4" ? "Rouge" : "Noirs");
+      const p1Label = game?.game_type === "morpion" ? "X" : (game?.game_type === "puissance4" ? "Jaune" : (game?.game_type === "billard" ? "J1" : "Blancs"));
+      const p2Label = game?.game_type === "morpion" ? "O" : (game?.game_type === "puissance4" ? "Rouge" : (game?.game_type === "billard" ? "J2" : "Noirs"));
 
       return (
         <div className={`app-shell ${inGameView ? "in-game" : ""}`}>
@@ -1241,6 +1631,16 @@
                           ))
                         )}
                       </div>
+                    )}
+
+                    {/* BILLARD 8-BALL */}
+                    {game.game_type === "billard" && (
+                      <BillardBoard
+                        game={game}
+                        myColor={myColor}
+                        isMyTurn={isMyTurn}
+                        onFinishShot={(newState, nextTurn, winner, extra) => submitMove(newState, nextTurn, winner, extra)}
+                      />
                     )}
                   </div>
                 </>
