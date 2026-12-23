@@ -645,6 +645,60 @@
       cursor: pointer;
     }
 
+
+    /* Rappel Salawat (non-bloquant, écriture lettre par lettre toutes les 30s) */
+    .salawat-banner {
+      position: fixed;
+      top: 8px;
+      left: 50%;
+      transform: translateX(-50%);
+      max-width: min(92vw, 420px);
+      z-index: 2000;
+      direction: rtl;
+      pointer-events: none;
+      background: rgba(6, 78, 59, 0.92);
+      border: 1px solid #d4af37;
+      border-radius: 999px;
+      padding: 6px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45), 0 0 12px rgba(212, 175, 55, 0.2);
+      animation: salawatFadeIn 0.35s ease forwards;
+    }
+    .salawat-banner.closing {
+      animation: salawatFadeOut 0.45s ease forwards;
+    }
+    .salawat-text {
+      color: #fef3c7;
+      font-weight: 700;
+      font-size: 0.88rem;
+      line-height: 1.4;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .salawat-cursor {
+      display: inline-block;
+      width: 2px;
+      height: 1em;
+      background: #facc15;
+      margin-right: 3px;
+      vertical-align: middle;
+      animation: salawatBlink 0.7s step-end infinite;
+    }
+    @keyframes salawatFadeIn {
+      0% { opacity: 0; transform: translate(-50%, -10px); }
+      100% { opacity: 1; transform: translate(-50%, 0); }
+    }
+    @keyframes salawatFadeOut {
+      0% { opacity: 1; transform: translate(-50%, 0); }
+      100% { opacity: 0; transform: translate(-50%, -10px); }
+    }
+    @keyframes salawatBlink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0; }
+    }
   </style>
 </head>
 <body>
@@ -1670,6 +1724,67 @@
       );
     }
 
+
+    /* ========= COMPOSANT RAPPEL SALAWAT (30s, non-bloquant, lettre par lettre) ========= */
+    function SalawatReminder() {
+      const fullText = "لا تنسى الصلاة على سيدنا محمد صلى الله عليه و سلم";
+      const [visible, setVisible] = useState(false);
+      const [closing, setClosing] = useState(false);
+      const [displayed, setDisplayed] = useState("");
+
+      useEffect(() => {
+        let typingTimer = null;
+        let hideTimer = null;
+        let removeTimer = null;
+
+        const runReminder = () => {
+          clearInterval(typingTimer);
+          clearTimeout(hideTimer);
+          clearTimeout(removeTimer);
+
+          setClosing(false);
+          setDisplayed("");
+          setVisible(true);
+
+          let idx = 0;
+          typingTimer = setInterval(() => {
+            idx += 1;
+            setDisplayed(fullText.slice(0, idx));
+            if (idx >= fullText.length) {
+              clearInterval(typingTimer);
+              hideTimer = setTimeout(() => {
+                setClosing(true);
+                removeTimer = setTimeout(() => {
+                  setVisible(false);
+                  setClosing(false);
+                  setDisplayed("");
+                }, 450);
+              }, 5000);
+            }
+          }, 80);
+        };
+
+        const interval = setInterval(runReminder, 30000);
+        return () => {
+          clearInterval(interval);
+          clearInterval(typingTimer);
+          clearTimeout(hideTimer);
+          clearTimeout(removeTimer);
+        };
+      }, []);
+
+      if (!visible) return null;
+
+      return (
+        <div className={`salawat-banner ${closing ? "closing" : ""}`} aria-live="polite">
+          <div className="salawat-text">
+            {displayed}
+            {!closing && <span className="salawat-cursor"></span>}
+          </div>
+        </div>
+      );
+    }
+
     function App() {
       const [user, setUser] = useState(() => {
         const saved = localStorage.getItem("multi_game_user");
@@ -2645,6 +2760,9 @@
             onClose={() => { setIsRadioOpen(false); setIsRadioMinimized(false); }}
             onPlayingChange={setIsRadioPlaying}
           />
+
+          {/* RAPPEL SALAWAT */}
+          <SalawatReminder />
 
           {/* FOOTER FIXE */}
           <footer className="app-footer">
