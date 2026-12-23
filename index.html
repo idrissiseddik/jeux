@@ -423,6 +423,7 @@
       border-radius: 12px;
       font-size: 0.9rem;
       word-wrap: break-word;
+      white-space: pre-wrap;
     }
     .msg-me { align-self: flex-start; border-bottom-left-radius: 2px; }
     .msg-other { align-self: flex-end; border-bottom-right-radius: 2px; }
@@ -445,6 +446,205 @@
     .swal2-toast .swal-dev-footer {
       display: none;
     }
+
+    :root {
+      --radio-bar-h: 44px;
+    }
+    .app-shell.has-radio-bar {
+      padding-bottom: calc(var(--footer-h) + var(--radio-bar-h));
+    }
+    .app-shell.has-radio-bar .board-container {
+      width: min(100%, 420px, calc(100dvh - var(--header-h) - var(--footer-h) - var(--radio-bar-h) - 96px));
+    }
+    .app-shell.has-radio-bar .morpion-board {
+      width: min(100%, 340px, calc(100dvh - var(--header-h) - var(--footer-h) - var(--radio-bar-h) - 100px));
+    }
+    .app-shell.has-radio-bar .billard-canvas {
+      width: min(100%, 290px, calc((100dvh - var(--header-h) - var(--footer-h) - var(--radio-bar-h) - 245px) * 0.666));
+    }
+
+    /* Bouton Radio Header */
+    .radio-header-btn {
+      position: relative;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #a78bfa;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: border-color 0.2s ease, transform 0.15s ease;
+      flex-shrink: 0;
+    }
+    .radio-header-btn:hover { border-color: #a78bfa; transform: scale(1.05); }
+    .radio-header-btn.is-playing {
+      color: #4ade80;
+      border-color: #22c55e;
+      box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.55);
+      animation: radioPulse 1.8s infinite;
+    }
+    .radio-live-dot {
+      position: absolute;
+      top: 1px; right: 1px;
+      width: 9px; height: 9px;
+      border-radius: 50%;
+      background: #22c55e;
+      border: 2px solid #0f172a;
+    }
+    @keyframes radioPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.45); }
+      50% { box-shadow: 0 0 0 5px rgba(34, 197, 94, 0); }
+    }
+
+    /* Modale Radios du Monde */
+    .radio-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(2px);
+      z-index: 1055;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+    .radio-modal-card {
+      width: 100%;
+      max-width: 440px;
+      max-height: min(82dvh, 620px);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: #0f172a;
+      border: 1px solid #334155;
+      border-radius: 18px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.65);
+    }
+    .radio-modal-header {
+      flex-shrink: 0;
+      height: 52px;
+      padding: 0 14px;
+      background: #1e293b;
+      border-bottom: 1px solid #334155;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .radio-modal-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      gap: 10px;
+      overflow: hidden;
+    }
+    .radio-station-list {
+      flex: 1;
+      min-height: 120px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding-right: 2px;
+    }
+    .radio-station-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .radio-station-item:hover { background: #273549; border-color: #64748b; }
+    .radio-station-item.active {
+      background: rgba(34, 197, 94, 0.12);
+      border-color: #22c55e;
+    }
+    .radio-station-logo {
+      width: 34px;
+      height: 34px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: #0f172a;
+      border: 1px solid #334155;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.9rem;
+      color: #a78bfa;
+    }
+    .radio-station-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .radio-station-name {
+      font-size: 0.86rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: #f8fafc;
+    }
+    .radio-station-meta {
+      font-size: 0.7rem;
+      color: #94a3b8;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .radio-modal-player {
+      flex-shrink: 0;
+      padding: 10px 12px;
+      background: #1e293b;
+      border-top: 1px solid #334155;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    /* Barre Mini-Radio réduite (au-dessus du footer fixe, sans superposition) */
+    .radio-mini-bar {
+      position: fixed;
+      bottom: var(--footer-h);
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      height: var(--radio-bar-h);
+      background: rgba(15, 23, 42, 0.97);
+      border-top: 1px solid #334155;
+      border-left: 1px solid #334155;
+      border-right: 1px solid #334155;
+      border-top-left-radius: 12px;
+      border-top-right-radius: 12px;
+      z-index: 1035;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 10px;
+      box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.4);
+    }
+    .radio-mini-title {
+      flex: 1;
+      min-width: 0;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+
   </style>
 </head>
 <body>
@@ -1127,6 +1327,349 @@
       );
     }
 
+
+    /* ========= COMPOSANT RADIOS DU MONDE (API Radio Browser) ========= */
+    const RADIO_API_BASE = "https://de1.api.radio-browser.info/json";
+
+    function RadioPlayer({
+      isOpen,
+      isMinimized,
+      onMinimize,
+      onExpand,
+      onClose,
+      onPlayingChange
+    }) {
+      const audioRef = useRef(null);
+      const [countries, setCountries] = useState([]);
+      const [selectedCountry, setSelectedCountry] = useState("Morocco");
+      const [stations, setStations] = useState([]);
+      const [stationSearch, setStationSearch] = useState("");
+      const [loadingCountries, setLoadingCountries] = useState(false);
+      const [loadingStations, setLoadingStations] = useState(false);
+      const [currentStation, setCurrentStation] = useState(null);
+      const [isPlaying, setIsPlaying] = useState(false);
+      const [streamStatus, setStreamStatus] = useState("");
+      const [volume, setVolume] = useState(0.8);
+
+      useEffect(() => {
+        if (onPlayingChange) onPlayingChange(isPlaying);
+      }, [isPlaying, onPlayingChange]);
+
+      useEffect(() => {
+        if (audioRef.current) {
+          audioRef.current.volume = volume;
+        }
+      }, [volume]);
+
+      // Charger la liste de tous les pays une seule fois à l'ouverture
+      useEffect(() => {
+        if (!isOpen || countries.length > 0) return;
+        let cancelled = false;
+        const loadCountries = async () => {
+          setLoadingCountries(true);
+          try {
+            const res = await fetch(`${RADIO_API_BASE}/countries?order=stationcount&reverse=true&limit=250`);
+            const data = await res.json();
+            if (!cancelled && Array.isArray(data)) {
+              const valid = data
+                .filter(c => c.name && c.name.trim() && c.stationcount > 0)
+                .sort((a, b) => a.name.localeCompare(b.name));
+              setCountries(valid);
+              if (!valid.some(c => c.name === selectedCountry) && valid.length > 0) {
+                setSelectedCountry(valid[0].name);
+              }
+            }
+          } catch (e) {
+            if (!cancelled) setStreamStatus("Impossible de charger la liste des pays.");
+          } finally {
+            if (!cancelled) setLoadingCountries(false);
+          }
+        };
+        loadCountries();
+        return () => { cancelled = true; };
+      }, [isOpen, countries.length]);
+
+      // Charger les stations du pays sélectionné
+      useEffect(() => {
+        if (!isOpen || !selectedCountry) return;
+        let cancelled = false;
+        const loadStations = async () => {
+          setLoadingStations(true);
+          setStreamStatus("");
+          try {
+            const url = `${RADIO_API_BASE}/stations/bycountryexact/${encodeURIComponent(selectedCountry)}?order=clickcount&reverse=true&limit=50&hidebroken=true`;
+            const res = await fetch(url);
+            const data = await res.json();
+            if (!cancelled && Array.isArray(data)) {
+              setStations(data.filter(s => s.url_resolved || s.url));
+            }
+          } catch (e) {
+            if (!cancelled) setStreamStatus("Erreur lors du chargement des radios.");
+          } finally {
+            if (!cancelled) setLoadingStations(false);
+          }
+        };
+        loadStations();
+        return () => { cancelled = true; };
+      }, [isOpen, selectedCountry]);
+
+      const playStation = async (station) => {
+        const audio = audioRef.current;
+        if (!audio) return;
+        const streamUrl = station.url_resolved || station.url;
+        if (!streamUrl) return;
+
+        setCurrentStation(station);
+        setStreamStatus("Connexion au flux...");
+        try {
+          audio.pause();
+          audio.src = streamUrl;
+          audio.volume = volume;
+          await audio.play();
+          setIsPlaying(true);
+          setStreamStatus("");
+        } catch (err) {
+          setIsPlaying(false);
+          setStreamStatus("Flux indisponible ou bloqué. Essayez une autre radio.");
+        }
+      };
+
+      const togglePlayPause = async () => {
+        const audio = audioRef.current;
+        if (!audio || !currentStation) return;
+        if (isPlaying) {
+          audio.pause();
+          setIsPlaying(false);
+        } else {
+          setStreamStatus("Reprise...");
+          try {
+            await audio.play();
+            setIsPlaying(true);
+            setStreamStatus("");
+          } catch (err) {
+            setIsPlaying(false);
+            setStreamStatus("Impossible de relancer ce flux.");
+          }
+        }
+      };
+
+      const handleCloseAndStop = () => {
+        const audio = audioRef.current;
+        if (audio) {
+          audio.pause();
+          audio.removeAttribute("src");
+          audio.load();
+        }
+        setIsPlaying(false);
+        setCurrentStation(null);
+        setStreamStatus("");
+        onClose();
+      };
+
+      const filteredStations = stations.filter(s =>
+        !stationSearch.trim() ||
+        String(s.name || "").toLowerCase().includes(stationSearch.trim().toLowerCase()) ||
+        String(s.tags || "").toLowerCase().includes(stationSearch.trim().toLowerCase())
+      );
+
+      return (
+        <>
+          <audio
+            ref={audioRef}
+            preload="none"
+            onPlaying={() => { setIsPlaying(true); setStreamStatus(""); }}
+            onPause={() => setIsPlaying(false)}
+            onError={() => {
+              if (currentStation) {
+                setIsPlaying(false);
+                setStreamStatus("Flux indisponible. Choisissez une autre station.");
+              }
+            }}
+          />
+
+          {/* Barre réduite (mini-player) */}
+          {isMinimized && (
+            <div className="radio-mini-bar">
+              <i className={`fa-solid fa-radio ${isPlaying ? "text-success" : "text-secondary"}`}></i>
+              <div className="radio-mini-title" onClick={onExpand} title="Agrandir la radio">
+                {currentStation
+                  ? `${currentStation.name} (${currentStation.country || selectedCountry})`
+                  : "Radios du Monde"}
+              </div>
+              {currentStation && (
+                <button
+                  type="button"
+                  className={`btn btn-sm py-0 px-2 ${isPlaying ? "btn-success" : "btn-outline-light"}`}
+                  onClick={togglePlayPause}
+                  aria-label={isPlaying ? "Pause" : "Lire"}
+                >
+                  <i className={`fa-solid ${isPlaying ? "fa-pause" : "fa-play"}`}></i>
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-info py-0 px-2"
+                onClick={onExpand}
+                title="Ouvrir"
+                aria-label="Ouvrir la modale radio"
+              >
+                <i className="fa-solid fa-expand"></i>
+              </button>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-danger py-0 px-2"
+                onClick={handleCloseAndStop}
+                title="Arrêter et fermer"
+                aria-label="Fermer la radio"
+              >
+                <i className="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+          )}
+
+          {/* Modale principale */}
+          {isOpen && !isMinimized && (
+            <div className="radio-modal-backdrop" onClick={onMinimize}>
+              <div className="radio-modal-card" onClick={e => e.stopPropagation()}>
+                <div className="radio-modal-header">
+                  <div className="fw-bold small d-flex align-items-center gap-2">
+                    <i className="fa-solid fa-radio text-success"></i>
+                    <span>Radios du Monde</span>
+                  </div>
+                  <div className="d-flex align-items-center gap-2">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-warning py-0 px-2"
+                      onClick={onMinimize}
+                      title="Réduire"
+                      aria-label="Réduire"
+                    >
+                      <i className="fa-solid fa-minus"></i>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-close btn-close-white btn-sm"
+                      onClick={handleCloseAndStop}
+                      title="Fermer et arrêter"
+                      aria-label="Fermer"
+                    ></button>
+                  </div>
+                </div>
+
+                <div className="radio-modal-body">
+                  <div>
+                    <label className="form-label small text-secondary mb-1">Pays</label>
+                    <select
+                      className="form-select form-select-sm bg-dark text-white border-secondary"
+                      value={selectedCountry}
+                      onChange={e => setSelectedCountry(e.target.value)}
+                      disabled={loadingCountries}
+                    >
+                      {loadingCountries && <option>Chargement des pays...</option>}
+                      {!loadingCountries && countries.length === 0 && (
+                        <option value="Morocco">Morocco</option>
+                      )}
+                      {countries.map(c => (
+                        <option key={c.name} value={c.name}>
+                          {c.name} ({c.stationcount})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <input
+                      type="text"
+                      className="form-control form-control-sm bg-dark text-white border-secondary"
+                      placeholder="Rechercher une radio..."
+                      value={stationSearch}
+                      onChange={e => setStationSearch(e.target.value)}
+                    />
+                  </div>
+
+                  {streamStatus && (
+                    <div className="small text-warning text-center">{streamStatus}</div>
+                  )}
+
+                  <div className="radio-station-list">
+                    {loadingStations ? (
+                      <div className="text-center text-secondary small py-4">
+                        Chargement des radios de {selectedCountry}...
+                      </div>
+                    ) : filteredStations.length === 0 ? (
+                      <div className="text-center text-secondary small py-4">
+                        Aucune radio trouvée pour ce pays.
+                      </div>
+                    ) : (
+                      filteredStations.map(st => {
+                        const isCurrent = currentStation && currentStation.stationuuid === st.stationuuid;
+                        return (
+                          <div
+                            key={st.stationuuid}
+                            className={`radio-station-item ${isCurrent ? "active" : ""}`}
+                            onClick={() => playStation(st)}
+                          >
+                            {st.favicon ? (
+                              <img
+                                src={st.favicon}
+                                alt=""
+                                className="radio-station-logo"
+                                onError={e => { e.currentTarget.style.display = "none"; }}
+                              />
+                            ) : (
+                              <div className="radio-station-logo">
+                                <i className="fa-solid fa-music"></i>
+                              </div>
+                            )}
+                            <div className="radio-station-info">
+                              <div className="radio-station-name">{st.name || "Station"}</div>
+                              <div className="radio-station-meta">
+                                {[st.bitrate ? `${st.bitrate} kbps` : "", st.tags].filter(Boolean).join(" · ") || selectedCountry}
+                              </div>
+                            </div>
+                            <i className={`fa-solid ${isCurrent && isPlaying ? "fa-volume-high text-success" : "fa-play text-info"}`}></i>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+
+                <div className="radio-modal-player">
+                  <div className="d-flex align-items-center justify-content-between gap-2">
+                    <div className="small fw-semibold text-truncate flex-grow-1">
+                      {currentStation ? currentStation.name : "Sélectionnez une station"}
+                    </div>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${isPlaying ? "btn-warning text-dark" : "btn-success"}`}
+                      onClick={togglePlayPause}
+                      disabled={!currentStation}
+                    >
+                      <i className={`fa-solid ${isPlaying ? "fa-pause" : "fa-play"}`}></i>
+                    </button>
+                  </div>
+                  <div className="d-flex align-items-center gap-2">
+                    <i className="fa-solid fa-volume-low text-secondary small"></i>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.05"
+                      value={volume}
+                      onChange={e => setVolume(Number(e.target.value))}
+                      className="form-range flex-grow-1"
+                    />
+                    <i className="fa-solid fa-volume-high text-secondary small"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+        </>
+      );
+    }
+
     function App() {
       const [user, setUser] = useState(() => {
         const saved = localStorage.getItem("multi_game_user");
@@ -1146,6 +1689,9 @@
       const [messages, setMessages] = useState([]);
       const [chatText, setChatText] = useState("");
       const [isChatOpen, setIsChatOpen] = useState(false);
+      const [isRadioOpen, setIsRadioOpen] = useState(false);
+      const [isRadioMinimized, setIsRadioMinimized] = useState(false);
+      const [isRadioPlaying, setIsRadioPlaying] = useState(false);
       const [unreadCount, setUnreadCount] = useState(0);
       const [pausedBy, setPausedBy] = useState("");
       const prevPausedByRef = useRef("");
@@ -1742,7 +2288,7 @@
       const p2Label = game?.game_type === "morpion" ? "O" : (game?.game_type === "puissance4" ? "Rouge" : (game?.game_type === "billard" ? "J2" : "Noirs"));
 
       return (
-        <div className={`app-shell ${inGameView ? "in-game" : ""}`}>
+        <div className={`app-shell ${inGameView ? "in-game" : ""} ${isRadioMinimized ? "has-radio-bar" : ""}`}>
           <header className="app-header">
             <div className="d-flex align-items-center gap-2">
               <i className="fa-solid fa-gamepad text-warning fs-4"></i>
@@ -1750,8 +2296,19 @@
                 {inGameView ? currentGameMeta.name : (selectedGameType ? currentGameMeta.name : "Jeux Online")}
               </span>
             </div>
-            {user && (
-              <div className="d-flex align-items-center gap-2">
+            <div className="d-flex align-items-center gap-2">
+              <button
+                type="button"
+                onClick={() => { setIsRadioOpen(true); setIsRadioMinimized(false); }}
+                className={`radio-header-btn ${isRadioPlaying ? "is-playing" : ""}`}
+                title="Radios du Monde"
+                aria-label="Ouvrir les radios du monde"
+              >
+                <i className="fa-solid fa-radio"></i>
+                {isRadioPlaying && <span className="radio-live-dot"></span>}
+              </button>
+              {user && (
+                <>
                 {inGameView && (
                   <button
                     type="button"
@@ -1771,8 +2328,9 @@
                 <button onClick={logout} className="btn btn-sm btn-outline-danger" title="Déconnexion">
                   <i className="fa-solid fa-right-from-bracket"></i>
                 </button>
-              </div>
-            )}
+                </>
+              )}
+            </div>
           </header>
 
           <main className="app-main">
@@ -2054,14 +2612,21 @@
                 </div>
                 <form onSubmit={handleSendChat} className="chat-modal-footer">
                   <div className="input-group input-group-sm">
-                    <input
-                      type="text"
+                    <textarea
+                      rows="2"
                       className="form-control bg-dark text-white border-secondary"
                       placeholder="Écrire un message..."
                       value={chatText}
                       onChange={e => setChatText(e.target.value)}
+                      onKeyDown={e => {
+                        if (e.key === "Enter" && !e.shiftKey) {
+                          e.preventDefault();
+                          handleSendChat(e);
+                        }
+                      }}
+                      style={{ resize: "none", lineHeight: "1.35" }}
                       autoFocus
-                    />
+                    ></textarea>
                     <button type="submit" className="btn btn-primary" aria-label="Envoyer">
                       <i className="fa-solid fa-paper-plane"></i>
                     </button>
@@ -2070,6 +2635,16 @@
               </div>
             </div>
           )}
+
+          {/* RADIOS DU MONDE (MODALE + MINI-BARRE RÉDUITE) */}
+          <RadioPlayer
+            isOpen={isRadioOpen}
+            isMinimized={isRadioMinimized}
+            onMinimize={() => { setIsRadioOpen(true); setIsRadioMinimized(true); }}
+            onExpand={() => { setIsRadioOpen(true); setIsRadioMinimized(false); }}
+            onClose={() => { setIsRadioOpen(false); setIsRadioMinimized(false); }}
+            onPlayingChange={setIsRadioPlaying}
+          />
 
           {/* FOOTER FIXE */}
           <footer className="app-footer">
