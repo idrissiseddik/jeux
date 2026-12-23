@@ -290,7 +290,7 @@
       gap: 6px;
     }
     .billard-canvas {
-      width: min(100%, 300px, calc((100dvh - var(--header-h) - var(--footer-h) - 180px) * 0.666));
+      width: min(100%, 290px, calc((100dvh - var(--header-h) - var(--footer-h) - 245px) * 0.666));
       aspect-ratio: 2 / 3;
       border-radius: 14px;
       border: 6px solid #78350f;
@@ -1075,20 +1075,52 @@
             onTouchEnd={() => { draggingRef.current = false; }}
           />
           {isMyTurn && (
-            <div className="billard-controls">
-              <span className="small text-secondary fw-semibold">Force</span>
-              <input
-                type="range"
-                min="15"
-                max="100"
-                value={power}
-                onChange={e => setPower(Number(e.target.value))}
-                className="form-range flex-grow-1"
-                disabled={shooting}
-              />
-              <button className="btn btn-sm btn-success fw-bold px-3" onClick={handleShoot} disabled={shooting}>
-                {shooting ? "..." : "Tirer"}
-              </button>
+            <div className="d-flex flex-column gap-1 align-items-center w-100">
+              <div className="billard-controls">
+                <span className="small text-secondary fw-semibold" style={{ minWidth: "38px" }}>Visée</span>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-light py-0 px-2"
+                  onClick={() => setAngle(a => a - Math.PI / 180)}
+                  disabled={shooting}
+                  title="Tourner à gauche"
+                >
+                  <i className="fa-solid fa-rotate-left"></i>
+                </button>
+                <input
+                  type="range"
+                  min="-180"
+                  max="180"
+                  value={Math.round((angle * 180) / Math.PI)}
+                  onChange={e => setAngle((Number(e.target.value) * Math.PI) / 180)}
+                  className="form-range flex-grow-1"
+                  disabled={shooting}
+                />
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-light py-0 px-2"
+                  onClick={() => setAngle(a => a + Math.PI / 180)}
+                  disabled={shooting}
+                  title="Tourner à droite"
+                >
+                  <i className="fa-solid fa-rotate-right"></i>
+                </button>
+              </div>
+              <div className="billard-controls">
+                <span className="small text-secondary fw-semibold" style={{ minWidth: "38px" }}>Force</span>
+                <input
+                  type="range"
+                  min="15"
+                  max="100"
+                  value={power}
+                  onChange={e => setPower(Number(e.target.value))}
+                  className="form-range flex-grow-1"
+                  disabled={shooting}
+                />
+                <button className="btn btn-sm btn-success fw-bold px-3" onClick={handleShoot} disabled={shooting}>
+                  {shooting ? "..." : "Tirer"}
+                </button>
+              </div>
             </div>
           )}
         </div>
@@ -1125,6 +1157,8 @@
 
       const chatEndRef = useRef(null);
       const shownInvitesRef = useRef(new Set());
+      const pendingSentInviteRef = useRef(null);
+      const shownRejectedInvitesRef = useRef(new Set());
       const seenMsgKeysRef = useRef(new Set());
       const notifiedMsgKeysRef = useRef(new Set());
       const hasLoadedMsgsRef = useRef(false);
@@ -1206,13 +1240,46 @@
             if (res.success) {
               setOnlineCounts(res.online_counts || { dames: 0, morpion: 0, puissance4: 0, billard: 0 });
               setOnlineUsers(res.online_users || []);
+              // Notification si une invitation envoyée a été refusée (si renvoyé par l'API)
+              (res.rejected_invites || []).forEach(rej => {
+                const rejKey = String(rej.id || `${rej.to_user}-${rej.timestamp || ""}`);
+                if (!shownRejectedInvitesRef.current.has(rejKey)) {
+                  shownRejectedInvitesRef.current.add(rejKey);
+                  pendingSentInviteRef.current = null;
+                  playNotificationSound();
+                  Swal.fire({
+                    title: "Invitation refusée",
+                    text: `${rej.to_user || "L'adversaire"} a refusé votre invitation. Choisissez un autre adversaire.`,
+                    icon: "warning",
+                    confirmButtonText: "OK",
+                    confirmButtonColor: "#3b82f6"
+                  });
+                }
+              });
+
               if (res.active_game_id) {
                 if (res.active_game_type) {
                   setSelectedGameType(res.active_game_type);
                   localStorage.setItem("multi_game_type", res.active_game_type);
                 }
-                setGameId(res.active_game_id);
-                localStorage.setItem("multi_game_id", res.active_game_id);
+                const sentInfo = pendingSentInviteRef.current;
+                if (sentInfo) {
+                  pendingSentInviteRef.current = null;
+                  playNotificationSound();
+                  Swal.fire({
+                    title: "Invitation acceptée !",
+                    text: `${sentInfo.to} a accepté votre invitation. Cliquez sur OK pour commencer la partie.`,
+                    icon: "success",
+                    confirmButtonText: "OK",
+                    confirmButtonColor: "#22c55e"
+                  }).then(() => {
+                    setGameId(res.active_game_id);
+                    localStorage.setItem("multi_game_id", res.active_game_id);
+                  });
+                } else {
+                  setGameId(res.active_game_id);
+                  localStorage.setItem("multi_game_id", res.active_game_id);
+                }
                 return;
               }
               (res.pending_invites || []).forEach(inv => {
@@ -1446,6 +1513,7 @@
             game_type: selectedGameType
           });
           if (res && res.success) {
+            pendingSentInviteRef.current = { to: target, gameType: selectedGameType };
             Swal.fire({
               toast: true, position: "top", icon: "success",
               title: `Invitation envoyée à ${target}`,
