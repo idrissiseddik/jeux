@@ -63,7 +63,7 @@
     .app-footer {
       position: fixed;
       bottom: 0; left: 0; right: 0;
-      height: var(--footer-h);
+      min-height: var(--footer-h);
       background: #0f172a;
       border-top: 1px solid #334155;
       z-index: 1030;
@@ -201,6 +201,17 @@
     }
     .piece.king i { font-size: 0.9rem; }
 
+    /* Rotation du damier 180° pour que chaque joueur joue du bas vers le haut */
+    .board-container.flipped {
+      transform: rotate(180deg);
+    }
+    .board-container.flipped .piece {
+      transform: rotate(180deg);
+    }
+    .board-container.flipped .cell.selected .piece {
+      transform: rotate(180deg) scale(1.08);
+    }
+
     /* Morpion 3x3 */
     .morpion-board {
       width: min(100%, 340px, calc(100dvh - var(--header-h) - var(--footer-h) - 100px));
@@ -332,20 +343,55 @@
       50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); transform: scale(1.06); }
     }
 
-    /* Modale Discussion Plein Écran */
+    /* Modale Discussion placée en haut (évite le clavier mobile) */
     .chat-modal-backdrop {
       position: fixed;
       inset: 0;
-      background: #0f172a;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(2px);
       z-index: 1050;
       display: flex;
-      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
     }
     .chat-modal-card {
-      width: 100%; height: 100%;
+      width: 100%;
+      max-width: 480px;
+      height: min(52dvh, 420px);
+      max-height: calc(100dvh - 16px);
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      background: #0f172a;
+      border-bottom: 1px solid #334155;
+      border-bottom-left-radius: 18px;
+      border-bottom-right-radius: 18px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+    }
+    .chat-emoji-bar {
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      padding: 6px 10px 2px;
+      background: #0f172a;
+      border-top: 1px solid #1e293b;
+      scrollbar-width: none;
+    }
+    .chat-emoji-bar::-webkit-scrollbar { display: none; }
+    .chat-emoji-btn {
+      flex-shrink: 0;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 2px 7px;
+      font-size: 1.05rem;
+      line-height: 1.3;
+      cursor: pointer;
+      transition: transform 0.1s ease, background 0.15s ease;
+    }
+    .chat-emoji-btn:hover, .chat-emoji-btn:active {
+      background: #334155;
+      transform: scale(1.12);
     }
     .chat-modal-header {
       flex-shrink: 0;
@@ -378,10 +424,27 @@
       font-size: 0.9rem;
       word-wrap: break-word;
     }
-    .msg-me { align-self: flex-end; background: var(--accent); color: white; border-bottom-right-radius: 2px; }
-    .msg-other { align-self: flex-start; background: #334155; color: #f8fafc; border-bottom-left-radius: 2px; }
+    .msg-me { align-self: flex-start; border-bottom-left-radius: 2px; }
+    .msg-other { align-self: flex-end; border-bottom-right-radius: 2px; }
+    .msg-bubble.piece-white { background: #d8d3c8; color: #0f172a; border: 1px solid #b5afa2; }
+    .msg-bubble.piece-black { background: #0f172a; color: #f8fafc; border: 1px solid #475569; }
+    .msg-bubble.piece-yellow { background: #eab308; color: #0f172a; border: 1px solid #ca8a04; }
+    .msg-bubble.piece-red { background: #ef4444; color: #ffffff; border: 1px solid #b91c1c; }
+    .msg-bubble.piece-x { background: #38bdf8; color: #0f172a; border: 1px solid #0284c7; }
+    .msg-bubble.piece-o { background: #facc15; color: #0f172a; border: 1px solid #ca8a04; }
+    .msg-bubble.piece-j1 { background: var(--accent); color: #ffffff; }
+    .msg-bubble.piece-j2 { background: #ef4444; color: #ffffff; }
     .msg-time { font-size: 0.65rem; opacity: 0.7; display: block; text-align: right; margin-top: 2px; }
     .player-info-bar { padding: 8px 12px; flex-shrink: 0; }
+    .swal-dev-footer {
+      font-size: 0.72rem;
+      color: #64748b;
+      text-align: center;
+      width: 100%;
+    }
+    .swal2-toast .swal-dev-footer {
+      display: none;
+    }
   </style>
 </head>
 <body>
@@ -431,6 +494,9 @@
     }
 
     const { useState, useEffect, useRef } = React;
+    const Swal = window.Swal.mixin({
+      footer: '<div class="swal-dev-footer">Développé Par : M.Seddik ELidrissi</div>'
+    });
 
     async function apiCall(payload) {
       const res = await fetch(API_URL, {
@@ -444,8 +510,71 @@
       return String(v ?? "").trim().toLowerCase();
     }
 
+    const SYS_QUIT_PREFIX = "__SYS_QUIT__";
+    const SYS_PAUSE_PREFIX = "__SYS_PAUSE__";
+    const SYS_RESUME_PREFIX = "__SYS_RESUME__";
+    const SYS_NUDGE_PREFIX = "__SYS_NUDGE__";
+
+    function isSystemMessage(m) {
+      const t = String(m?.text ?? "").trim();
+      return t.startsWith(SYS_QUIT_PREFIX) || t.startsWith(SYS_PAUSE_PREFIX) || t.startsWith(SYS_RESUME_PREFIX) || t.startsWith(SYS_NUDGE_PREFIX);
+    }
+
+    function getPauseStateFromMessages(msgs) {
+      let pausedBy = "";
+      for (const m of (msgs || [])) {
+        const t = String(m?.text ?? "").trim();
+        if (t.startsWith(SYS_PAUSE_PREFIX)) pausedBy = m.sender || "";
+        else if (t.startsWith(SYS_RESUME_PREFIX)) pausedBy = "";
+      }
+      return pausedBy;
+    }
+
     function getMessageKey(m, idx) {
       return m.id ? String(m.id) : `${m.sender}-${m.timestamp}-${idx}-${m.text}`;
+    }
+
+    let sharedAudioCtx = null;
+
+    function getUnlockedAudioCtx() {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return null;
+      if (!sharedAudioCtx) sharedAudioCtx = new AudioCtx();
+      if (sharedAudioCtx.state === "suspended") {
+        sharedAudioCtx.resume().catch(() => {});
+      }
+      return sharedAudioCtx;
+    }
+
+    // Débloquer l'audio dès la première interaction utilisateur (mobile / Safari / Chrome)
+    ["click", "touchstart", "keydown"].forEach(evt => {
+      document.addEventListener(evt, () => {
+        try { getUnlockedAudioCtx(); } catch (e) {}
+      }, { passive: true });
+    });
+
+    function playNotificationSound() {
+      try {
+        const ctx = getUnlockedAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+
+        const playTone = (freq, start, duration, volume) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(volume, start);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(start);
+          osc.stop(start + duration);
+        };
+
+        playTone(587.33, now, 0.14, 0.22);        // Ré5
+        playTone(880, now + 0.11, 0.22, 0.22);    // La5
+      } catch (e) {}
     }
 
     function formatMessageTime(raw) {
@@ -986,6 +1115,10 @@
       const [chatText, setChatText] = useState("");
       const [isChatOpen, setIsChatOpen] = useState(false);
       const [unreadCount, setUnreadCount] = useState(0);
+      const [pausedBy, setPausedBy] = useState("");
+      const prevPausedByRef = useRef("");
+      const lastNudgeCountRef = useRef(-1);
+      const lastNudgeShownAtRef = useRef(0);
 
       const [selectedCell, setSelectedCell] = useState(null);
       const [validMoves, setValidMoves] = useState([]);
@@ -993,6 +1126,8 @@
       const chatEndRef = useRef(null);
       const shownInvitesRef = useRef(new Set());
       const seenMsgKeysRef = useRef(new Set());
+      const notifiedMsgKeysRef = useRef(new Set());
+      const hasLoadedMsgsRef = useRef(false);
       const isChatOpenRef = useRef(false);
       const finishingGameRef = useRef(false);
       const movingRef = useRef(false);
@@ -1027,8 +1162,14 @@
         setIsChatOpen(false);
         setMessages([]);
         setUnreadCount(0);
+        setPausedBy("");
+        prevPausedByRef.current = "";
+        lastNudgeCountRef.current = -1;
+        lastNudgeShownAtRef.current = 0;
         setChatText("");
         seenMsgKeysRef.current.clear();
+        notifiedMsgKeysRef.current.clear();
+        hasLoadedMsgsRef.current = false;
         setSelectedCell(null);
         setValidMoves([]);
         if (targetGameId) {
@@ -1131,12 +1272,83 @@
               }
               if (!movingRef.current) setGame(normalized);
 
-              const fetchedMsgs = res.messages || [];
+              const allFetchedMsgs = res.messages || [];
+              const opponentQuit = allFetchedMsgs.some(m => String(m?.text ?? "").trim().startsWith(SYS_QUIT_PREFIX));
+              const nextPausedBy = getPauseStateFromMessages(allFetchedMsgs);
+              const prevPaused = prevPausedByRef.current;
+
+              if (hasLoadedMsgsRef.current && nextPausedBy !== prevPaused) {
+                if (nextPausedBy && nextPausedBy !== user.username) {
+                  playNotificationSound();
+                  Swal.fire({
+                    toast: true, position: "top", icon: "warning",
+                    title: `${nextPausedBy} est en pause`,
+                    showConfirmButton: false, timer: 2500
+                  });
+                } else if (!nextPausedBy && prevPaused && prevPaused !== user.username) {
+                  playNotificationSound();
+                  Swal.fire({
+                    toast: true, position: "top", icon: "success",
+                    title: `${prevPaused} est de retour !`,
+                    showConfirmButton: false, timer: 2500
+                  });
+                }
+              }
+              prevPausedByRef.current = nextPausedBy;
+              setPausedBy(nextPausedBy);
+
+              // Détecter les rappels ("C'est votre tour, je t'attends !") — non-bloquant (toast) + anti-répétition
+              const nudgeMsgs = allFetchedMsgs.filter(m => String(m?.text ?? "").trim().startsWith(SYS_NUDGE_PREFIX));
+              if (lastNudgeCountRef.current === -1) {
+                lastNudgeCountRef.current = nudgeMsgs.length;
+              } else if (nudgeMsgs.length > lastNudgeCountRef.current) {
+                const latestNudge = nudgeMsgs[nudgeMsgs.length - 1];
+                lastNudgeCountRef.current = nudgeMsgs.length;
+                const nowMs = Date.now();
+                if (
+                  latestNudge &&
+                  normalizeText(latestNudge.sender) !== normalizeText(user.username) &&
+                  nowMs - lastNudgeShownAtRef.current > 5000
+                ) {
+                  lastNudgeShownAtRef.current = nowMs;
+                  playNotificationSound();
+                  Swal.fire({
+                    title: "C'est votre tour !",
+                    text: `${latestNudge.sender} : Je t'attends.`,
+                    icon: "info",
+                    confirmButtonText: "OK",
+                    confirmButtonColor: "#3b82f6"
+                  });
+                }
+              } else {
+                lastNudgeCountRef.current = nudgeMsgs.length;
+              }
+
+              const fetchedMsgs = allFetchedMsgs.filter(m => !isSystemMessage(m));
               setMessages(fetchedMsgs);
+
+              if (!hasLoadedMsgsRef.current) {
+                fetchedMsgs.forEach((m, idx) => notifiedMsgKeysRef.current.add(getMessageKey(m, idx)));
+                hasLoadedMsgsRef.current = true;
+              } else {
+                let hasNewIncoming = false;
+                fetchedMsgs.forEach((m, idx) => {
+                  const key = getMessageKey(m, idx);
+                  if (!notifiedMsgKeysRef.current.has(key)) {
+                    notifiedMsgKeysRef.current.add(key);
+                    if (m.sender !== user.username) hasNewIncoming = true;
+                  }
+                });
+                if (hasNewIncoming) playNotificationSound();
+              }
 
               if (isChatOpenRef.current) {
                 fetchedMsgs.forEach((m, idx) => seenMsgKeysRef.current.add(getMessageKey(m, idx)));
                 setUnreadCount(0);
+        setPausedBy("");
+        prevPausedByRef.current = "";
+        lastNudgeCountRef.current = -1;
+        lastNudgeShownAtRef.current = 0;
               } else {
                 let newUnread = 0;
                 fetchedMsgs.forEach((m, idx) => {
@@ -1168,7 +1380,13 @@
                 const currentGameId = gameId;
                 const finalWinner = normalized.winner;
                 await cleanupFinishedGame(currentGameId);
-                showEndModal(finalWinner, user.username);
+                showEndModal(
+                  finalWinner,
+                  user.username,
+                  opponentQuit && normalizeText(finalWinner) === normalizeText(user.username)
+                    ? " Votre adversaire a quitté la partie."
+                    : ""
+                );
               }
             }
           } catch (e) {}
@@ -1208,8 +1426,14 @@
         setGame(null);
         setMessages([]);
         setUnreadCount(0);
+        setPausedBy("");
+        prevPausedByRef.current = "";
+        lastNudgeCountRef.current = -1;
+        lastNudgeShownAtRef.current = 0;
         setIsChatOpen(false);
         seenMsgKeysRef.current.clear();
+        notifiedMsgKeysRef.current.clear();
+        hasLoadedMsgsRef.current = false;
         shownInvitesRef.current.clear();
       };
 
@@ -1392,21 +1616,54 @@
             finishingGameRef.current = true;
             const currentGameId = gameId;
             const opponent = game.player_white === user.username ? game.player_black : game.player_white;
+            try { await apiCall({ action: "send_message", game_id: currentGameId, sender: user.username, text: SYS_QUIT_PREFIX }); } catch (e) {}
             try { await apiCall({ action: "leave_game", game_id: currentGameId, winner: opponent }); } catch (e) {}
             await cleanupFinishedGame(currentGameId);
           }
         });
       };
 
+      const handleTogglePause = async () => {
+        if (!gameId || !user) return;
+        const amIPaused = pausedBy === user.username;
+        const msgText = amIPaused ? SYS_RESUME_PREFIX : SYS_PAUSE_PREFIX;
+        const nextVal = amIPaused ? "" : user.username;
+        setPausedBy(nextVal);
+        prevPausedByRef.current = nextVal;
+        try {
+          await apiCall({ action: "send_message", game_id: gameId, sender: user.username, text: msgText });
+        } catch (e) {}
+      };
+
+      const handleSendNudge = async () => {
+        if (!gameId || !user || isMyTurn) return;
+        try {
+          await apiCall({ action: "send_message", game_id: gameId, sender: user.username, text: SYS_NUDGE_PREFIX });
+          Swal.fire({
+            toast: true, position: "top", icon: "success",
+            title: "Rappel envoyé à votre adversaire !",
+            showConfirmButton: false, timer: 2000
+          });
+        } catch (e) {}
+      };
+
       const openChatModal = () => {
         messages.forEach((m, idx) => seenMsgKeysRef.current.add(getMessageKey(m, idx)));
         setUnreadCount(0);
+        setPausedBy("");
+        prevPausedByRef.current = "";
+        lastNudgeCountRef.current = -1;
+        lastNudgeShownAtRef.current = 0;
         setIsChatOpen(true);
       };
 
       const closeChatModal = () => {
         messages.forEach((m, idx) => seenMsgKeysRef.current.add(getMessageKey(m, idx)));
         setUnreadCount(0);
+        setPausedBy("");
+        prevPausedByRef.current = "";
+        lastNudgeCountRef.current = -1;
+        lastNudgeShownAtRef.current = 0;
         setIsChatOpen(false);
       };
 
@@ -1434,7 +1691,7 @@
                     className={`chat-notif-btn ${unreadCount > 0 ? "has-unread" : ""}`}
                     aria-label="Ouvrir la discussion"
                   >
-                    <i className={`fa-solid ${unreadCount > 0 ? "fa-bell" : "fa-comments"}`}></i>
+                    <i className={`fa-solid ${unreadCount > 0 ? "fa-envelope" : "fa-comments"}`}></i>
                     {unreadCount > 0 && (
                       <span className="chat-notif-badge">{unreadCount > 9 ? "9+" : unreadCount}</span>
                     )}
@@ -1565,16 +1822,25 @@
                       <span className={`badge ${isMyTurn ? "bg-success" : "bg-warning text-dark"} mb-1`}>
                         {isMyTurn ? "Votre tour" : `Tour : ${game.current_turn === "w" ? game.player_white : game.player_black}`}
                       </span>
-                      <div>
-                        <button onClick={handleQuitGame} className="btn btn-sm btn-outline-danger py-0 px-2">Quitter</button>
-                      </div>
+
                     </div>
                   </div>
+
+                  {pausedBy && (
+                    <div className="alert alert-warning py-1 px-2 mb-0 small text-center d-flex align-items-center justify-content-center gap-2">
+                      <i className="fa-solid fa-pause-circle"></i>
+                      <span>
+                        {pausedBy === user.username
+                          ? "Vous êtes en pause."
+                          : `${pausedBy} est en pause — merci de patienter...`}
+                      </span>
+                    </div>
+                  )}
 
                   <div className="board-wrapper">
                     {/* DAMES 8x8 */}
                     {game.game_type === "dames" && (
-                      <div className="board-container">
+                      <div className={`board-container ${((myColor === "b" && (whiteDirRef.current ?? -1) === -1) || (myColor === "w" && (whiteDirRef.current ?? -1) === 1)) ? "flipped" : ""}`}>
                         {game.board.map((row, r) =>
                           row.map((cell, c) => {
                             const isDark = (r + c) % 2 === 1;
@@ -1643,6 +1909,29 @@
                       />
                     )}
                   </div>
+
+                  {/* BARRE D'ACTIONS EN BAS DE LA PAGE (AU-DESSUS DU FOOTER) */}
+                  <div className="d-flex align-items-center justify-content-center gap-2 w-100 flex-shrink-0 pb-1">
+                    {!isMyTurn && game.status === "playing" && (
+                      <button
+                        onClick={handleSendNudge}
+                        className="btn btn-sm btn-outline-info px-3"
+                        title="Rappeler à l'adversaire que c'est son tour"
+                      >
+                        <i className="fa-solid fa-bell me-1"></i>Rappel
+                      </button>
+                    )}
+                    <button
+                      onClick={handleTogglePause}
+                      className={`btn btn-sm px-3 ${pausedBy === user.username ? "btn-warning text-dark fw-semibold" : "btn-outline-warning"}`}
+                    >
+                      <i className={`fa-solid ${pausedBy === user.username ? "fa-play" : "fa-pause"} me-1`}></i>
+                      {pausedBy === user.username ? "Reprendre" : "Pause"}
+                    </button>
+                    <button onClick={handleQuitGame} className="btn btn-sm btn-outline-danger px-3">
+                      <i className="fa-solid fa-door-open me-1"></i>Quitter
+                    </button>
+                  </div>
                 </>
               )
             )}
@@ -1664,13 +1953,36 @@
                     <div className="text-center text-secondary small my-auto">Aucun message pour le moment.</div>
                   ) : (
                     messages.map((m, idx) => (
-                      <div key={getMessageKey(m, idx)} className={`msg-bubble ${m.sender === user.username ? "msg-me" : "msg-other"}`}>
+                      <div
+                        key={getMessageKey(m, idx)}
+                        className={`msg-bubble ${m.sender === user.username ? "msg-me" : "msg-other"} ${(() => {
+                          const isW = normalizeText(m.sender) === normalizeText(game?.player_white);
+                          const gt = game?.game_type;
+                          if (gt === "dames") return isW ? "piece-white" : "piece-black";
+                          if (gt === "puissance4") return isW ? "piece-yellow" : "piece-red";
+                          if (gt === "morpion") return isW ? "piece-x" : "piece-o";
+                          return isW ? "piece-j1" : "piece-j2";
+                        })()}`}
+                      >
                         <div>{m.text}</div>
                         <span className="msg-time">{m.sender !== user.username ? `${m.sender} · ` : ""}{formatMessageTime(m.timestamp)}</span>
                       </div>
                     ))
                   )}
                   <div ref={chatEndRef} />
+                </div>
+                <div className="chat-emoji-bar">
+                  {["😄", "😂", "👍", "👏", "🔥", "😮", "😢", "🙏", "🎉", "🤝"].map(emo => (
+                    <button
+                      key={emo}
+                      type="button"
+                      className="chat-emoji-btn"
+                      onClick={() => setChatText(prev => prev + emo)}
+                      aria-label={`Ajouter ${emo}`}
+                    >
+                      {emo}
+                    </button>
+                  ))}
                 </div>
                 <form onSubmit={handleSendChat} className="chat-modal-footer">
                   <div className="input-group input-group-sm">
@@ -1693,7 +2005,7 @@
 
           {/* FOOTER FIXE */}
           <footer className="app-footer">
-            <div className="credit-line">Créé Par : M.Seddik ELidrissi</div>
+            <div className="credit-line">Développé Par M.Seddik ELidrissi</div>
             <a href="https://mywebs-steel.vercel.app/" target="_blank" rel="noopener noreferrer" className="portfolio-link">
               Visitez mon Portfolio
             </a>
